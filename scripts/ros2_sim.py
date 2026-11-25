@@ -112,7 +112,8 @@ g.add_argument("--steer-options", default="", help="--steer-actuator options k=v
 g.add_argument("--o3", "--tire-preset", dest="o3", default="", choices=["", "F"],
                help="named O3 variant: F = --tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted "
                     "--steer-actuator fitted (docs/o3_slip.md; unicorn_sim/o3_presets.py). Default: none")
-g.add_argument("--chassis", default="dw", choices=["dw", "light"], help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera)")
+g.add_argument("--chassis", default="dw", choices=["dw", "light", "carbon"],
+               help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera), carbon = UNICORN_carbon (the carbon-plate car)")
 g.add_argument("--wheel-actuator", default="dc_motor", choices=["dc_motor", "implicit"])
 g.add_argument("--ground-friction", default="1.0,0.9", help="static,dynamic friction of the ground (physx dynamics)")
 g.add_argument("--dt", type=float, default=0.005, help="physics step [s]")

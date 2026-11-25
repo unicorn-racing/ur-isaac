@@ -1,5 +1,13 @@
 # 바뀐 것
 
+## 다음 버전 (작업 중, 2026-11-25 carbon-car)
+
+- 새 차 `UNICORN_carbon`(`--chassis carbon`, `RacingSimCfg.chassis="carbon"`): Traxxas Slash 4x4 구동계·서스펜션 부품을 카본 플레이트에
+  얹은 차. 부품 사진(무게, 자)으로 만듦(sim-assets `tools/carbon/`, `car/chassis/carbon/carbon.usda`). 11 몸체(차대, 바퀴마다 수직 서스펜션
+  슬라이더, 앞 조향, 바퀴), 휠베이스 325 mm, 윤거 290 mm, 4.34 kg. 센서는 UNICORN_5와 같은 장착 위치(뒤 차축 기준). 바퀴, 배터리, 센서·컴퓨터,
+  스프링은 가정이다(`tools/carbon/README.md`).
+- `scripts/fullstack/replay_viz.py --chassis`: 그리는 차를 고른다(기본 dw).
+
 ## 0.1.1-beta (2026-11-24)
 
 - 연구실 공용 바탕 저장소에 기대지 않는다. 그 저장소에서 쓰던 것을 이 저장소로 옮겼다: 차 설정 `unicorn_sim/vehicles/UNICORN_5.py`,

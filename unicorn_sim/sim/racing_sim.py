@@ -217,7 +217,8 @@ class RacingSimCfg:
     """Keyword arguments for ``UNICORN_5.make_cfg`` (solver iterations, steering gains)."""
     chassis: str = "dw"
     """Articulated chassis of the physx car (``tire_forces.CHASSIS``): ``"dw"`` the SRC_dw double-wishbone car ``UNICORN_5``
-    (the default), ``"light"`` the SRC_simple slider chassis ``UNICORN_light`` (fewer bodies, for throughput)."""
+    (the default), ``"light"`` the SRC_simple slider chassis ``UNICORN_light`` (fewer bodies, for throughput), ``"carbon"``
+    the carbon-plate car ``UNICORN_carbon`` (2026-11-25, built from photos of its parts)."""
     tire_model: str = ""
     """Tire forces of the physx car (``tire_forces.TIRE_MODELS``). ``""`` (the default): PhysX contact friction, as before.
     ``"pacejka"`` (O3, 2026-11-23): zero ground friction and the fitted tire model and VESC drivetrain applied per wheel as

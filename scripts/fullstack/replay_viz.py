@@ -33,6 +33,7 @@ parser.add_argument("--t0", type=float, required=True)
 parser.add_argument("--t1", type=float, required=True)
 parser.add_argument("--out", required=True)
 parser.add_argument("--track", default="hall_oval_v1")
+parser.add_argument("--chassis", default="dw", help="RacingSimCfg.chassis (dw, light, carbon): the car that is drawn")
 parser.add_argument("--frame-every", type=int, default=5, help="render every N trace rows (0 = no camera)")
 parser.add_argument("--mid-every", type=int, default=2, help="Mid-360 every N trace rows (20 Hz trace -> 10 Hz)")
 parser.add_argument("--size", default="640x360")
@@ -80,7 +81,7 @@ def main() -> None:
     sim_cfg = sim_utils.SimulationCfg(dt=0.005, device=args.device, physics=PhysxCfg())
     with launch_simulation(sim_cfg, args):
         sim = sim_utils.SimulationContext(sim_cfg)
-        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan", "mid360"), suspension="real",
+        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan", "mid360"), suspension="real", chassis=args.chassis,
                                     raycast_extra_targets=(HALL_PRIM + "/visual", DUCT_PRIM + "/visual"), seed=1, **sopts), sim)
         n_col = spawn_hall(WORLDS[lay.hall], prim_path=HALL_PRIM, disable_ground=False)
         stage = sim_utils.get_current_stage()

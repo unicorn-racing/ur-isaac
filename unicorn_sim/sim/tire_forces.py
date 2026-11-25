@@ -717,9 +717,9 @@ __all__ = ["TIRE_MODELS", "FZ_SOURCES", "FZ_SPLITS", "DRIVETRAINS", "DIFFS", "DE
 
 
 # ---------------------------------------------------------------------------------------------------------------------- RacingSim hooks
-CHASSIS: tuple[str, ...] = ("dw", "light")
+CHASSIS: tuple[str, ...] = ("dw", "light", "carbon")
 """:attr:`RacingSimCfg.chassis` values: ``"dw"`` the SRC_dw double-wishbone car (``UNICORN_5``, the default), ``"light"`` the
-SRC_simple slider chassis (``UNICORN_light``)."""
+SRC_simple slider chassis (``UNICORN_light``), ``"carbon"`` the carbon-plate car (``UNICORN_carbon``, 2026-11-25)."""
 
 
 def car_module(chassis: str = "dw"):
@@ -728,6 +728,8 @@ def car_module(chassis: str = "dw"):
         from unicorn_sim.vehicles import UNICORN_5 as car
     elif chassis == "light":
         from unicorn_sim.vehicles import UNICORN_light as car
+    elif chassis == "carbon":
+        from unicorn_sim.vehicles import UNICORN_carbon as car
     else:
         raise ValueError(f"chassis must be one of {CHASSIS}, got {chassis!r}")
     return car
