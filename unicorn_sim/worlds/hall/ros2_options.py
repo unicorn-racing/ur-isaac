@@ -39,8 +39,11 @@ from unicorn_sim import paths
 
 # world name -> hall USD under the assets root (RACING_SIM_ASSETS, unicorn_sim/paths.py). hall_v1_flat is not in the
 # 0.1.1-beta asset archive; it works when <assets>/hall_v1_flat/ is there or with --hall-usd.
+# room_i104 (2026-11-26): lab room I104, walls/floor/pillars from the MID-360 map, furniture and the flexible ducts on the
+# floor as separate Blender assets (sim-assets tools/room_i104), lidar-checked in Isaac (scripts/check_world.py).
 WORLDS = {"hall_v2": paths.hall_usd("hall_v2"),
-          "hall_v1_flat": os.path.join(paths.assets_root(), "hall_v1_flat", "hall_v1_flat.usda")}
+          "hall_v1_flat": os.path.join(paths.assets_root(), "hall_v1_flat", "hall_v1_flat.usda"),
+          "room_i104": paths.hall_usd("room_i104")}
 HALL_PRIM = "/World/Hall"
 PARAMS_FILE = paths.params_file("vehicle_params_v2.yaml")
 
@@ -50,7 +53,9 @@ def add_args(parser) -> None:
     g.add_argument("--world", default="", choices=["", *WORLDS],
                    help="hall_v1_flat = drive in the 11-11 hall (floor frame F) instead of between walls from --map; "
                         "--map is then only what /map carries (the virtual track). hall_v2 = the same room, image-textured, "
-                        "objects as assets, curtains closed (stream B, 2026-11-23). Default: walls from --map")
+                        "objects as assets, curtains closed (stream B, 2026-11-23). room_i104 = lab room I104 (12.6 x 29.1 m, "
+                        "L-shaped; furniture and the aluminium ducts on the floor as they were mapped on 2026-11-26). "
+                        "Default: walls from --map")
     g.add_argument("--hall-usd", default="", help="--world: the hall USD (default: <assets>/<world>/<world>_flat.usda)")
     g.add_argument("--command-map", default="", choices=["", "car"],
                    help="car = the real car's VESC conversion and identified actuator maps on every command (speed x 1.087, "

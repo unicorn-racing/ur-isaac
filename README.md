@@ -56,18 +56,19 @@ sim/
 │   ├── wheel_control.py       # 애커만 바퀴 나누기
 │   ├── worlds/map_track.py    # 지도(png + yaml) → 벽 메시, 바닥 타일
 │   ├── params/                # 실차로 맞춘 차량 값 (vehicle_params*.yaml, sim2real/sysid의 결과)
-│   ├── worlds/hall/           # 홀 트윈을 장면에 넣기 (--world hall_v2)
+│   ├── worlds/hall/           # 홀·방 트윈을 장면에 넣기 (--world hall_v2, room_i104)
 │   ├── worlds/duct/           # 정적 덕트 트랙: 배치 형식, 메시, 충돌체, 지도 (--track)
 │   ├── ros2.py                # Isaac 안의 ROS 2로 토픽 내보내기
 │   ├── demo.py, preview.py    # 내장 순수추종, 녹화(GIF, bag), 위에서 본 그림
 │   └── paths.py               # 에셋·스택 위치 (환경 변수 또는 ~/.config/racing-sim/config.yaml)
 ├── scripts/ros2_sim.py        # 시뮬레이터 본체 (ROS 2 인터페이스)
+├── scripts/check_world.py     # 월드 USD에서 차 몰기 + 2D 스캔 대 실제 지도 (render_world.py: RTX 그림)
 ├── scripts/fullstack/         # 스택 전체를 붙이는 스크립트
 ├── scripts/duct/              # 타원 트랙 배치 만들기
 └── config/stack/              # 스택에 넘기는 차의 제어기·상태 기계 값
 ```
 
-필요한 다른 저장소: `sim-assets`(차·센서 USD, Mid-360 스캔 패턴, 홀 트윈; 릴리스 묶음으로 받음). 스택은 [racestack](https://github.com/unicorn-racing/racestack#readme)(선택; `docs/repos-stack.yaml`이 `unicorn-rs/`와 옆의 `unicorn-racing-stack/`으로 받는다. 빌드는 TUTORIAL 2-2).
+필요한 다른 저장소: `sim-assets`(차·센서 USD, Mid-360 스캔 패턴, 홀 트윈, I104호 트윈; 릴리스 묶음으로 받음). 스택은 [racestack](https://github.com/unicorn-racing/racestack#readme)(선택; `docs/repos-stack.yaml`이 `unicorn-rs/`와 옆의 `unicorn-racing-stack/`으로 받는다. 빌드는 TUTORIAL 2-2).
 
 ## 환경 변수
 

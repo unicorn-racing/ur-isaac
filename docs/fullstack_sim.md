@@ -8,7 +8,7 @@ system runs" at low speed. Accuracy was not the goal. Results: `<lab results>/20
 
 | piece | where |
 |---|---|
-| hall | `--world hall_v2`: stream B's hall v2 USD, curtains closed (`unicorn_sim/worlds/hall/ros2_options.py`) |
+| hall | `--world hall_v2`: stream B's hall v2 USD, curtains closed (`unicorn_sim/worlds/hall/ros2_options.py`). Also `--world room_i104`: lab room I104 with its furniture and floor ducts (sim-assets `tools/room_i104/README.md`) |
 | duct track | `--track hall_oval_v1` (`unicorn_sim/worlds/duct/`, README there). Static Ø0.4 m ducts with a 9 x 13 m rounded-rectangle centre line, lane 1.8 m between the duct surfaces. The 2D lidar and the Mid-360 ray-cast the duct meshes. The colliders are static capsules. Contact = the body comes within 5 cm of a duct footprint |
 | car | `--o3 F` = `--tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted --steer-actuator fitted` (`unicorn_sim/o3_presets.py`), plus `--suspension real --scan-like-real v3 --imu-noise cv7 --command-map car --imu-frame car` |
 | sensors | `scan,mid360,imu` (no camera; with the camera the 11-23 O3 car ran at RTF 0.71) |
