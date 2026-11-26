@@ -27,12 +27,19 @@ parser.add_argument("--world", default="room_i104", choices=list(WORLDS))
 parser.add_argument("--usd", default="", help="another world USD (default: the --world one)")
 parser.add_argument("--start", default="", help="x,y,yaw of the car (default per world)")
 parser.add_argument("--drive", default="", help="speed,steer,seconds[;...] repeated; empty = the car stands")
+parser.add_argument("--path", default="", help="closed loop x,y;x,y;... (smoothed) the car follows by pure pursuit "
+                    "(unicorn_sim.demo.AutoDrive); 'ducts' = the I104 duct track of 2026-11-26 (room_i104)")
+parser.add_argument("--speed", type=float, default=1.5, help="--path: speed [m/s]")
 parser.add_argument("--seconds", type=float, default=0.0)
 parser.add_argument("--exposure", type=float, default=None)
 parser.add_argument("--eye", default="", help="viewport eye x,y,z (default per world)")
 parser.add_argument("--target", default="", help="viewport target x,y,z")
 add_launcher_args(parser)
 args = parser.parse_args()
+
+# room_i104: a loop inside where the duct track lay on 2026-11-26 (west duct x ~1.0, south duct y ~-1.2, the east diagonal
+# duct, round the S-shaped duct at x 2.5-3.0, y 1.7-3.6), >= 0.6 m from where the ducts were
+PATHS = {"ducts": "1.7,1.0;2.4,-0.3;4.0,-0.6;5.5,-0.6;6.1,-0.2;5.9,0.7;5.0,2.1;4.0,2.9;3.2,4.1;2.0,4.0;1.6,2.8"}
 
 # per world: car start, a free loop to drive, the first viewport
 DEFAULTS = {"room_i104": {"start": "3.0,-15.5,0", "eye": "8.0,-17.0,3.0", "target": "1.0,-6.0,0.3"},
@@ -50,6 +57,24 @@ def main() -> None:
     vec = lambda s: tuple(float(v) for v in s.split(","))  # noqa: E731
     start, eye, target = vec(args.start or d["start"]), vec(args.eye or d["eye"]), vec(args.target or d["target"])
     segs = [vec(s) for s in args.drive.split(";") if s.strip()]
+    drive = None
+    if args.path:
+        import numpy as np
+
+        from unicorn_sim.demo import AutoDrive
+
+        P = np.array([vec(q) for q in PATHS.get(args.path, args.path).split(";") if q.strip()])
+        for _ in range(4):        # Chaikin, closed
+            Q = np.empty((2 * len(P), 2))
+            Q[0::2] = 0.75 * P + 0.25 * np.roll(P, -1, 0); Q[1::2] = 0.25 * P + 0.75 * np.roll(P, -1, 0)
+            P = Q
+        drive = AutoDrive(P, args.speed, lookahead=0.8)
+        if not args.start:
+            h = P[1] - P[0]
+            start = (float(P[0, 0]), float(P[0, 1]), float(np.arctan2(h[1], h[0])))
+        if not args.eye:
+            c = P.mean(0)
+            eye, target = (c[0] + 5.0, c[1] - 5.0, 4.0), (c[0], c[1], 0.0)
     usd = os.path.abspath(args.usd or WORLDS[args.world])
     sim_cfg = sim_utils.SimulationCfg(dt=0.005, device=args.device or "cuda:0")
     with launch_simulation(sim_cfg, args):
@@ -68,7 +93,10 @@ def main() -> None:
         t0 = time.time()
         k = 0
         while True:
-            if segs:
+            if drive is not None:
+                x, y, yaw = (float(t[0]) for t in rs.pose())
+                rs.set_command(*drive(k * rs.dt, x, y, yaw))
+            elif segs:
                 period = sum(s[2] for s in segs)
                 t = (k * rs.dt) % period
                 for v, st, secs in segs:
@@ -85,6 +113,10 @@ def main() -> None:
                 if lag > 0:
                     time.sleep(lag)
             k += 1
+            if k % 1000 == 0:
+                x, y, yaw = (float(t[0]) for t in rs.pose())
+                laps = f", laps {drive.lap_times}" if drive is not None else ""
+                print(f"[view_world] t={k * rs.dt:6.1f} s pose=({x:.2f}, {y:.2f}, {yaw:.2f}){laps}", flush=True)
             if args.seconds and time.time() - t0 > args.seconds:
                 break
         os._exit(0)
