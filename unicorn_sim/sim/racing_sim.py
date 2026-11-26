@@ -567,6 +567,7 @@ class RacingSim:
         self._render_every = max(1, int(round(1.0 / (30.0 * self.dt))))
         off = car.ROS_BASE_IN_USD_BASE
         self._ros_off = torch.tensor(off, device=self.device, dtype=torch.float32)
+        self._occluders: list = []   # add_occluder(): moving things the ray casters cannot see by themselves
         self._single_track = None
         self.tires = None                  # O3 tire adapter (start(), with tire_model)
         self._graph_step = None            # O3 CUDA-graph step (start(), tire_options["cuda_graph"])
@@ -976,6 +977,32 @@ class RacingSim:
         return self._wheel_odom[:, 0], self._wheel_odom[:, 1], self._wheel_odom[:, 2], v, wz
 
     # ------------------------------------------------------------------ sensors
+    def add_occluder(self, fn) -> None:
+        """Something moving that the lidars should see but the ray casters do not (they read static meshes once;
+        tracking needs a physics body), e.g. a walking person (``unicorn_sim.worlds.people``).
+
+        ``fn(origins, directions) -> t``: world ray origins and unit directions (N, 3) -> distance along each ray to
+        the first hit, inf for none. :meth:`scan` (not with ``scan_sweep``) and :meth:`points` keep the nearer of
+        the mesh hit and the occluder hit. No occluder (the default): the hits are unchanged."""
+        self._occluders.append(fn)
+
+    def _occlude(self, name: str, hits: torch.Tensor) -> torch.Tensor:
+        """World hits (n, rays, 3) of ray caster ``name`` with the occluders' nearer hits put in."""
+        if not self._occluders:
+            return hits
+        import warp as wp
+
+        sensor = self.scene[name]
+        o = wp.to_torch(sensor._ray_starts_w).reshape(hits.shape)
+        d = wp.to_torch(sensor._ray_directions_w).reshape(hits.shape)
+        t = torch.full(hits.shape[:-1], float("inf"), device=hits.device)
+        for fn in self._occluders:
+            t = torch.minimum(t, fn(o.reshape(-1, 3), d.reshape(-1, 3)).reshape(t.shape))
+        dh = torch.linalg.norm(hits - o, dim=-1)
+        dh = torch.where(torch.isfinite(dh), dh, torch.full_like(dh, float("inf")))
+        nearer = (t < dh).unsqueeze(-1)
+        return torch.where(nearer, o + t.unsqueeze(-1) * d, hits)
+
     def _lidar_local(self, name: str) -> torch.Tensor:
         """Hit points of a ray caster in its own sensor frame, shape (num_envs, rays, 3); misses are
         inf or nan.
@@ -991,7 +1018,7 @@ class RacingSim:
         from isaaclab.utils.math import quat_apply_inverse
 
         data = self.scene[name].data
-        hits = _torch(data.ray_hits_w)
+        hits = self._occlude(name, _torch(data.ray_hits_w))
         pos = _torch(data.pos_w)
         quat = _torch(data.quat_w)
         rel = hits - pos.unsqueeze(1)
@@ -1014,7 +1041,7 @@ class RacingSim:
             rng = torch.linalg.norm(hits - pos, dim=-1)
         else:
             data = self.scene["scan"].data
-            hits = _torch(data.ray_hits_w)
+            hits = self._occlude("scan", _torch(data.ray_hits_w))
             pos = _torch(data.pos_w)
             if self.cfg.scan_from_laser:
                 from isaaclab.utils.math import quat_apply

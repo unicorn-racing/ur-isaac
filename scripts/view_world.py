@@ -30,6 +30,8 @@ parser.add_argument("--drive", default="", help="speed,steer,seconds[;...] repea
 parser.add_argument("--path", default="", help="closed loop x,y;x,y;... (smoothed) the car follows by pure pursuit "
                     "(unicorn_sim.demo.AutoDrive); 'ducts' = the I104 duct track of 2026-11-26 (room_i104)")
 parser.add_argument("--speed", type=float, default=1.5, help="--path: speed [m/s]")
+parser.add_argument("--people", default="", help="avatar USD (sim-assets tools/people/build_avatar.py): put the world's "
+                    "default people in (PEOPLE: walkers on routes, standing ones), unicorn_sim.worlds.people")
 parser.add_argument("--seconds", type=float, default=0.0)
 parser.add_argument("--exposure", type=float, default=None)
 parser.add_argument("--eye", default="", help="viewport eye x,y,z (default per world)")
@@ -40,6 +42,10 @@ args = parser.parse_args()
 # room_i104: a loop inside where the duct track lay on 2026-11-26 (west duct x ~1.0, south duct y ~-1.2, the east diagonal
 # duct, round the S-shaped duct at x 2.5-3.0, y 1.7-3.6), >= 0.6 m from where the ducts were
 PATHS = {"ducts": "1.7,1.0;2.4,-0.3;4.0,-0.6;5.5,-0.6;6.1,-0.2;5.9,0.7;5.0,2.1;4.0,2.9;3.2,4.1;2.0,4.0;1.6,2.8"}
+
+# per world: people (name, route [(x, y, pause_s)], speed); one point = stands there facing `heading`
+PEOPLE = {"room_i104": [("walker", [(0.3, -1.6, 2.0), (0.3, 4.6, 2.0)], 1.2, 0.0),     # west of the old duct loop
+                        ("stander", [(2.9, 2.6, 0.0)], 0.0, -1.2)]}                    # inside it, where the S duct lay
 
 # per world: car start, a free loop to drive, the first viewport
 DEFAULTS = {"room_i104": {"start": "3.0,-15.5,0", "eye": "8.0,-17.0,3.0", "target": "1.0,-6.0,0.3"},
@@ -86,6 +92,12 @@ def main() -> None:
         if floor.IsValid():
             floor.SetActive(False)
         set_exposure(args.exposure if args.exposure is not None else WORLD_EXPOSURE.get(args.world, 0.0))
+        people = []
+        if args.people:
+            from unicorn_sim.worlds.people import Pedestrian
+
+            for nm, route, sp, hd in PEOPLE.get(args.world, []):
+                people.append(Pedestrian(rs, os.path.abspath(args.people), nm, route, speed=sp or 1.0, heading=hd))
         sim.reset()
         rs.start()
         sim.set_camera_view(eye, target)
@@ -106,6 +118,9 @@ def main() -> None:
                     t -= secs
             else:
                 rs.set_command(0.0, 0.0)
+            if k % 4 == 0:
+                for pp in people:
+                    pp.update(rs.time)
             rs.step(render=(k % 7 == 0))
             if k % 7 == 0:
                 # real time: the livestream shows the world at its own pace

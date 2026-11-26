@@ -14,6 +14,12 @@
   평균 밝기가 0.29 → 0.31이던 것이 +1 stop으로 0.45(실제 프레임 0.42–0.61).
 - `scripts/view_world.py`: 월드와 차를 띄워 WebRTC 라이브스트림으로 둘러보기(`PUBLIC_IP=... --livestream 1`).
 - room_i104의 바닥 덕트는 빠졌다(트랙은 `--track`으로 원하는 대로). 바닥은 bag 프레임 사진 타일.
+- 사람 NPC `unicorn_sim/worlds/people.py`(`Pedestrian`): sim-assets `tools/people/build_avatar.py`로 만든 UsdSkel 아바타가 경로를
+  걷거나(웨이포인트마다 멈춤, 그 자리에서 돌기) 서 있다. 걷는 동작은 절차적 보행 주기(엉덩이 ±24°, 무릎 55°, 팔 흔들기), 가장 낮은 발이
+  바닥에 닿게 몸을 내림. 카메라는 스키닝된 메시를, 두 라이다는 뼈에 붙인 캡슐을 본다(`RacingSim.add_occluder`: 레이 캐스터가
+  움직이는 메시를 따라가려면 물리 몸체가 필요해서). 물리는 없음(차가 사람을 지나감). `scripts/check_people.py`,
+  `view_world.py --people <아바타>`.
+- `RacingSim.add_occluder(fn)`: 레이 캐스터가 못 보는 움직이는 것을 `scan()`(sweep 아님)과 `points()`에 넣는다. 없으면 그대로.
 
 ## 0.1.1-beta (2026-11-24)
 
