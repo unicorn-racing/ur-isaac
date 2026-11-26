@@ -58,6 +58,8 @@ class Pedestrian:
         self.rest = {k: np.array(v["rest"], float) for k, v in jd.items()}
         self.bones = json.loads(meta["bones"])
         self.caps = list(json.loads(meta["capsules"]).values())   # [joint a, joint b, radius]
+        jmap = json.loads(meta["joint_map"]) if "joint_map" in meta else None   # USD joint -> semantic joint
+        self.arm_down = math.radians(float(meta.get("arm_down_deg", 0.0)))     # rig's arms up from hanging
         stage = sim_utils.get_current_stage()
         UsdGeom.Xform.Define(stage, prim_root)
         self.path = f"{prim_root}/{name}"
@@ -75,6 +77,14 @@ class Pedestrian:
             par = j.rsplit("/", 1)[0] if "/" in j else None
             self.usd_parent.append(jt.index(par) if par else -1)
         self.bind = [np.array(Gf.Matrix4d(m)).T for m in skel.GetBindTransformsAttr().Get()]   # column convention
+        # each USD joint moves with a semantic joint: its own (joint_map) or its nearest mapped ancestor's (fingers,
+        # clavicles, extra spine joints); None = not moved (a root above the pelvis)
+        self.usd_sem = []
+        for i, nm in enumerate(self.usd_names):
+            k = (jmap.get(nm) if jmap is not None else (nm if nm in self.rest else None))
+            if k is None and self.usd_parent[i] >= 0:
+                k = self.usd_sem[self.usd_parent[i]]
+            self.usd_sem.append(k)
         self._Gf = Gf
         # state
         self.x, self.y = self.route[0][0], self.route[0][1]
@@ -120,6 +130,7 @@ class Pedestrian:
     def _pose(self, t: float):
         th = 2 * math.pi * self.phase
         L = {k: np.eye(3) for k in self.order}
+        down = {"l": _rx(-self.arm_down), "r": _rx(self.arm_down)}   # bring A-pose arms to hang
         bob = 0.0
         if self.walking:
             a = min(1.0, self.speed / 1.3)
@@ -131,7 +142,7 @@ class Pedestrian:
                 L[f"{s}_hip"] = _ry(-hip)
                 L[f"{s}_knee"] = _ry(knee)
                 L[f"{s}_ankle"] = _ry(-ankle)
-                L[f"{s}_shoulder"] = _ry(0.55 * hip) @ _rx(math.radians(4 if s == "l" else -4))
+                L[f"{s}_shoulder"] = _ry(0.55 * hip) @ down[s] @ _rx(math.radians(4 if s == "l" else -4))
                 L[f"{s}_elbow"] = _ry(-math.radians(15 + 12 * a * max(0.0, -math.sin(q))))
             L["pelvis"] = _rz(math.radians(4) * a * math.sin(th))
             L["chest"] = _rz(-math.radians(6) * a * math.sin(th))
@@ -139,7 +150,7 @@ class Pedestrian:
             sway = math.radians(1.0) * math.sin(0.6 * t)
             L["pelvis"] = _rx(sway)
             for s, sg in (("l", 1), ("r", -1)):
-                L[f"{s}_shoulder"] = _rx(math.radians(3 * sg))
+                L[f"{s}_shoulder"] = down[s] @ _rx(math.radians(3 * sg))
                 L[f"{s}_elbow"] = _ry(-math.radians(10))
         R, p = {}, {}
         for k in self.order:
@@ -164,8 +175,10 @@ class Pedestrian:
         R, p = self._pose(t)
         Gf = self._Gf
         A = []
-        for i, k in enumerate(self.usd_names):
-            G = np.eye(4); G[:3, :3] = R[k]; G[:3, 3] = p[k] - R[k] @ self.rest[k]
+        for i, k in enumerate(self.usd_sem):
+            G = np.eye(4)
+            if k is not None:
+                G[:3, :3] = R[k]; G[:3, 3] = p[k] - R[k] @ self.rest[k]
             A.append(G @ self.bind[i])
         rots, trs = [], []
         for i, Ai in enumerate(A):
