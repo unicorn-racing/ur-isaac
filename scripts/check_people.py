@@ -19,7 +19,9 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from isaaclab.app import add_launcher_args, launch_simulation  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-parser.add_argument("--avatar", required=True)
+parser.add_argument("--avatar", required=True, help="avatar USD, or an NVIDIA character name with --kind reallusion")
+parser.add_argument("--mocap", action="store_true", help="drive it with NVIDIA's motion-capture clips (MocapPerson)")
+parser.add_argument("--kind", default="ours", choices=["ours", "reallusion"])
 parser.add_argument("--world", default="room_i104")
 parser.add_argument("--out", required=True)
 parser.add_argument("--car", default="1.6,1.2,0")
@@ -52,7 +54,7 @@ def main() -> None:
         from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
         from unicorn_sim.worlds.hall.hall_world import set_exposure, spawn_hall
         from unicorn_sim.worlds.hall.ros2_options import WORLD_EXPOSURE, WORLDS
-        from unicorn_sim.worlds.people import Pedestrian
+        from unicorn_sim.worlds.people import LIB, MocapPerson, Pedestrian
 
         rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=vec(args.car), sensors=("scan", "mid360"),
                                     raycast_extra_targets=("/World/Hall/visual",)), sim)
@@ -61,7 +63,13 @@ def main() -> None:
         if floor.IsValid():
             floor.SetActive(False)
         set_exposure(WORLD_EXPOSURE.get(args.world, 0.0))
-        person = Pedestrian(rs, os.path.abspath(args.avatar), "walker", [vec(p) for p in args.route.split(";")], speed=args.speed)
+        route = [vec(p) for p in args.route.split(";")]
+        if args.mocap:
+            usd = (f"{LIB}/Characters/{args.avatar}/{args.avatar}.usd" if args.kind == "reallusion" and not args.avatar.endswith(".usd")
+                   and not args.avatar.endswith(".usda") else os.path.abspath(args.avatar))
+            person = MocapPerson(rs, usd, "walker", route, kind=args.kind, speed=args.speed)
+        else:
+            person = Pedestrian(rs, os.path.abspath(args.avatar), "walker", route, speed=args.speed)
         cam = Camera(CameraCfg(prim_path="/World/CheckCam", update_period=0.0, height=H, width=W, data_types=["rgb"],
                                spawn=sim_utils.PinholeCameraCfg(focal_length=18.0, horizontal_aperture=20.955,
                                                                 clipping_range=(0.05, 100.0))))

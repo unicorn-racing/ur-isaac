@@ -235,3 +235,224 @@ class Pedestrian:
         t_cap = torch.where(t_cap > 0, t_cap, inf)
         t = torch.where(side_ok, t_side, t_cap)
         return t.min(dim=1).values
+
+
+# ----------------------------------------------------------------------------------------------- motion-capture people
+LIB = "https://omniverse-content-production.s3-us-west-2.amazonaws.com/Assets/Isaac/6.2/Isaac/People"
+# NVIDIA biped clip joint -> destination joint, per destination skeleton kind
+_RL = {"Pelvis": "Hip", "Spine1": "Waist", "Spine2": "Spine01", "Chest": "Spine02", "Neck1": "NeckTwist01",
+       "Neck2": "NeckTwist02", "Head": "Head"}
+_OURS = {"Pelvis": "pelvis", "Spine1": "spine", "Chest": "chest", "Neck1": "neck", "Head": "head"}
+for _s, _o in (("L", "l"), ("R", "r")):
+    _RL.update({f"{_s}_UpLeg": f"{_s}_Thigh", f"{_s}_LoLeg": f"{_s}_Calf", f"{_s}_Ankle": f"{_s}_Foot",
+                f"{_s}_Ball": f"{_s}_ToeBase", f"{_s}_Clavicle": f"{_s}_Clavicle", f"{_s}_UpArm": f"{_s}_Upperarm",
+                f"{_s}_LoArm": f"{_s}_Forearm", f"{_s}_Wrist": f"{_s}_Hand"})
+    for _f, _g in (("Thumb", "Thumb"), ("Index", "Index"), ("Middle", "Mid"), ("Ring", "Ring"), ("Pinky", "Pinky")):
+        for _k in (1, 2, 3):
+            _RL[f"{_s}_{_f}Finger{_k}"] = f"{_s}_{_g}{_k}"
+    _OURS.update({f"{_s}_UpLeg": f"{_o}_hip", f"{_s}_LoLeg": f"{_o}_knee", f"{_s}_Ankle": f"{_o}_ankle",
+                  f"{_s}_UpArm": f"{_o}_shoulder", f"{_s}_LoArm": f"{_o}_elbow", f"{_s}_Wrist": f"{_o}_wrist"})
+KINDS = {  # mapping, (left arm, right arm, head, pelvis, left ankle) of the destination, lidar capsules (a, b, radius)
+    "reallusion": (_RL, ("L_Upperarm", "R_Upperarm", "Head", "Hip", "L_Foot"),
+                   [("Hip", "Spine02", 0.17), ("Spine02", "NeckTwist01", 0.16), ("NeckTwist01", "Head", 0.07)]
+                   + [(f"{s}_{a}", f"{s}_{b}", r) for s in ("L", "R") for a, b, r in
+                      (("Thigh", "Calf", 0.09), ("Calf", "Foot", 0.065), ("Foot", "ToeBase", 0.05),
+                       ("Upperarm", "Forearm", 0.06), ("Forearm", "Hand", 0.05))]),
+    "ours": (_OURS, ("l_shoulder", "r_shoulder", "head", "pelvis", "l_ankle"),
+             [("pelvis", "chest", 0.17), ("chest", "neck", 0.17), ("neck", "head", 0.08)]
+             + [(f"{s}_{a}", f"{s}_{b}", r) for s in ("l", "r") for a, b, r in
+                (("hip", "knee", 0.095), ("knee", "ankle", 0.065), ("shoulder", "elbow", 0.065), ("elbow", "wrist", 0.055))]),
+}
+_CLIPS: dict = {}
+
+
+def _m_col(M):
+    from pxr import Gf
+    return np.array(Gf.Matrix4d(M)).T
+
+
+def _parents(joints):
+    idx = {j: i for i, j in enumerate(joints)}
+    return [idx.get(j.rsplit("/", 1)[0], -1) if "/" in j else -1 for j in joints]
+
+
+def _globals(local, par):
+    G = [None] * len(local)
+    for i, M in enumerate(local):
+        G[i] = M if par[i] < 0 else G[par[i]] @ M
+    return G
+
+
+def load_clip(name: str):
+    """NVIDIA clip (Isaac/People/Animations/<name>.skelanim.usd) -> (joints, per-frame local 4x4, fps), cached, plus
+    the biped's rest pose (biped_demo) for these joints."""
+    if name in _CLIPS:
+        return _CLIPS[name]
+    from pxr import Usd, UsdSkel
+    st = Usd.Stage.Open(f"{LIB}/Animations/{name}.skelanim.usd")
+    a = next(UsdSkel.Animation(p) for p in st.Traverse() if p.IsA(UsdSkel.Animation))
+    joints = list(a.GetJointsAttr().Get())
+    ts = sorted(set(a.GetRotationsAttr().GetTimeSamples())) or [0.0]
+    frames = []
+    for t in ts:
+        R, T, S = a.GetRotationsAttr().Get(t), a.GetTranslationsAttr().Get(t), a.GetScalesAttr().Get(t)
+        frames.append([_m_col(UsdSkel.MakeTransform(T[q], R[q], S[q])) for q in range(len(joints))])
+    if "_biped_rest" not in _CLIPS:
+        bst = Usd.Stage.Open(f"{LIB}/Characters/biped_demo/biped_demo_meters.usd")
+        bsk = next(UsdSkel.Skeleton(p) for p in bst.Traverse() if p.IsA(UsdSkel.Skeleton))
+        _CLIPS["_biped_rest"] = {j.split("/")[-1]: _m_col(M) for j, M in zip(bsk.GetJointsAttr().Get(), bsk.GetRestTransformsAttr().Get())}
+    rest = [_CLIPS["_biped_rest"][j.split("/")[-1]] for j in joints]
+    _CLIPS[name] = (joints, frames, st.GetTimeCodesPerSecond() or 30.0, rest)
+    return _CLIPS[name]
+
+
+def retarget(clip, dst_joints, dst_rest_local, kind):
+    """World-rotation retarget of an NVIDIA biped clip onto a destination skeleton. Both rests are taken as the same
+    pose up to the arms: the destination's upper-arm chain is first lifted to the biped's T pose (an A-pose avatar's
+    arms then hang as the clip's do). Returns per frame: local rotations (3x3) and translations of the destination
+    joints, their global positions (skeleton space), and the destination's forward axis."""
+    src_joints, frames, _fps, src_rest = clip
+    mapping, (la, ra, hd, pv, an) = KINDS[kind][0], KINDS[kind][1]
+    sp, dp = _parents(src_joints), _parents(dst_joints)
+    sname = {j.split("/")[-1]: i for i, j in enumerate(src_joints)}
+    dname = {j.split("/")[-1]: i for i, j in enumerate(dst_joints)}
+    Gs0 = _globals(src_rest, sp); Gd0 = _globals(dst_rest_local, dp)
+
+    def frame(G, names, l_, r_, h_, p_):
+        left = G[names[l_]][:3, 3] - G[names[r_]][:3, 3]; up = G[names[h_]][:3, 3] - G[names[p_]][:3, 3]
+        left = left / np.linalg.norm(left); up = up - left * (up @ left); up = up / np.linalg.norm(up)
+        return np.stack([np.cross(left, up), left, up], 1)
+    Fs = frame(Gs0, sname, "L_UpArm", "R_UpArm", "Head", "Pelvis")
+    Fd = frame(Gd0, dname, la, ra, hd, pv)
+    C = Fd @ Fs.T
+    # rest-pose normalisation: each limb segment of the destination (upper arm, forearm, thigh, shin) is turned to the
+    # direction of the biped's rest segment (minimal rotation), so an A-pose avatar with bent elbows takes the clip as
+    # a T-pose character would (identity for NVIDIA's own T-pose characters)
+    Gd0r = [g[:3, :3].copy() for g in Gd0]
+    inv_map = {v: k for k, v in mapping.items()}
+    for side in ("L", "R"):
+        for a_, b_ in (("UpArm", "LoArm"), ("LoArm", "Wrist"), ("UpLeg", "LoLeg"), ("LoLeg", "Ankle")):
+            sa, sb = f"{side}_{a_}", f"{side}_{b_}"
+            da, db = mapping.get(sa), mapping.get(sb)
+            if da not in dname or db not in dname:
+                continue
+            v_d = Gd0[dname[db]][:3, 3] - Gd0[dname[da]][:3, 3]
+            v_s = C @ (Gs0[sname[sb]][:3, 3] - Gs0[sname[sa]][:3, 3])
+            v_d, v_s = v_d / np.linalg.norm(v_d), v_s / np.linalg.norm(v_s)
+            ax = np.cross(v_d, v_s); s_ = np.linalg.norm(ax); c_ = float(v_d @ v_s)
+            if s_ < 1e-6:
+                continue
+            ax /= s_; K = np.array([[0, -ax[2], ax[1]], [ax[2], 0, -ax[0]], [-ax[1], ax[0], 0]])
+            Gd0r[dname[da]] = (np.eye(3) + s_ * K + (1 - c_) * K @ K) @ Gd0[dname[da]][:3, :3]
+    hs = np.linalg.norm(Gs0[sname["Head"]][:3, 3] - Gs0[sname["L_Ankle"]][:3, 3])
+    hh = np.linalg.norm(Gd0[dname[hd]][:3, 3] - Gd0[dname[an]][:3, 3])
+    scale = hh / max(hs, 1e-9)
+    out = []
+    for loc in frames:
+        Gs = _globals(loc, sp)
+        Rg, Rl, Tl, P = [None] * len(dst_joints), [], [], [None] * len(dst_joints)
+        for i, j in enumerate(dst_joints):
+            nm = j.split("/")[-1]
+            src = inv_map.get(nm)
+            if src is not None and src in sname:
+                k = sname[src]
+                # skinning = (clip's world delta) x (lift of the A-pose arm to the T pose): Rg = C d C^T lift Gd0
+                Rg[i] = (C @ (Gs[k][:3, :3] @ Gs0[k][:3, :3].T) @ C.T) @ Gd0r[i]
+            else:
+                Rg[i] = (Rg[dp[i]] @ dst_rest_local[i][:3, :3]) if dp[i] >= 0 else Gd0[i][:3, :3]
+            Rl.append(Rg[i] if dp[i] < 0 else Rg[dp[i]].T @ Rg[i])
+            t = dst_rest_local[i][:3, 3].copy()
+            if src == "Pelvis":                                   # the clip's hip bob (vertical), scaled
+                k = sname["Pelvis"]
+                dz = (C @ (Gs[k][:3, 3] - Gs0[k][:3, 3]))[2] * scale
+                par = Gd0[dp[i]][:3, :3] if dp[i] >= 0 else np.eye(3)
+                t = t + par.T @ np.array([0.0, 0.0, dz])
+            Tl.append(t)
+            P[i] = t if dp[i] < 0 else P[dp[i]] + Rg[dp[i]] @ t
+        out.append((Rl, Tl, {dst_joints[i].split("/")[-1]: P[i] for i in range(len(P))}))
+    return out, Fd
+
+
+class MocapPerson(Pedestrian):
+    """A person driven by NVIDIA's motion-capture clips (walk in place while moving along the route, idle when standing
+    or turning, 0.3 s cross-fade). ``usd``: one of NVIDIA's characters (``kind="reallusion"``, e.g.
+    ``f"{LIB}/Characters/F_Business_02/F_Business_02.usd"``) or one of ours (``kind="ours"``, rig_scan_avatar.py /
+    build_avatar.py). Same route logic and lidar capsules as :class:`Pedestrian`."""
+
+    def __init__(self, rs, usd_path: str, name: str, route, kind: str = "reallusion", speed: float = 1.25,
+                 heading: float = 0.0, turn_rate: float = math.radians(150.0), loop: bool = True,
+                 walk_clip: str = "stand_walk_loop_in_place", idle_clip: str = "stand_idle_loop",
+                 prim_root: str = "/World/People"):
+        import isaaclab.sim as sim_utils
+        from pxr import Gf, Usd, UsdGeom, UsdSkel
+
+        self.rs, self.name, self.speed, self.loop, self.turn_rate = rs, name, float(speed), loop, turn_rate
+        self.route = [(float(p[0]), float(p[1]), float(p[2]) if len(p) > 2 else 0.0) for p in route]
+        st = sim_utils.get_current_stage()
+        UsdGeom.Xform.Define(st, prim_root)
+        root = UsdGeom.Xform.Define(st, f"{prim_root}/{name}")
+        self._xf_t, self._xf_r = root.AddTranslateOp(), root.AddRotateZOp()
+        ch = UsdGeom.Xform.Define(st, f"{prim_root}/{name}/char")
+        ch.GetPrim().GetReferences().AddReference(usd_path)
+        skel = next(UsdSkel.Skeleton(p) for p in Usd.PrimRange(ch.GetPrim()) if p.IsA(UsdSkel.Skeleton))
+        dj = list(skel.GetJointsAttr().Get())
+        drest = [_m_col(M) for M in skel.GetRestTransformsAttr().Get()]
+        self.clips = {}
+        for key, cn in (("walk", walk_clip), ("idle", idle_clip)):
+            clip = load_clip(cn)
+            seq, Fd = retarget(clip, dj, drest, kind)
+            self.clips[key] = (seq, len(seq) / clip[2])           # frames, duration [s]
+        self.anim = UsdSkel.Animation.Define(st, f"{prim_root}/{name}/anim")
+        self.anim.CreateJointsAttr(dj)
+        self.anim.CreateScalesAttr([Gf.Vec3h(1, 1, 1)] * len(dj))
+        UsdSkel.BindingAPI.Apply(skel.GetPrim()).CreateAnimationSourceRel().SetTargets([self.anim.GetPath()])
+        M = np.array(UsdGeom.XformCache().ComputeRelativeTransform(skel.GetPrim(), root.GetPrim())[0]).T
+        self._skel_R, self._skel_t = M[:3, :3], M[:3, 3]
+        f3 = self._skel_R @ Fd[:, 0]
+        self._yaw0 = math.atan2(f3[1], f3[0])
+        self.caps = [c for c in KINDS[kind][2]]
+        self._Gf = Gf
+        self.x, self.y = self.route[0][0], self.route[0][1]
+        self.heading = heading if len(self.route) == 1 else math.atan2(self.route[1][1] - self.y, self.route[1][0] - self.x)
+        self.seg, self.wait, self.phase, self.walking = 0, self.route[0][2], 0.0, False
+        self.stride = 1.0
+        self._t, self._tw, self._ti, self._blend = None, 0.0, 0.0, 0.0
+        rs.add_occluder(self.occlude)
+        self.update(0.0)
+
+    def _sample(self, key, t):
+        seq, dur = self.clips[key]
+        return seq[int((t % dur) / dur * (len(seq) - 1))]
+
+    def update(self, t: float) -> None:
+        dt = 0.0 if self._t is None else max(0.0, t - self._t)
+        self._t = t
+        self._advance(dt)
+        self._blend += (1.0 if self.walking else -1.0) * dt / 0.3
+        self._blend = min(1.0, max(0.0, self._blend))
+        self._tw += dt * (self.speed / 1.25 if self.walking else 1.0)
+        self._ti += dt
+        w = self._sample("walk", self._tw); i_ = self._sample("idle", self._ti)
+        b = self._blend
+        Gf = self._Gf
+        rots, trs = [], []
+        for Rw_, Ri_, tw_, ti_ in zip(w[0], i_[0], w[1], i_[1]):
+            qw = Gf.Matrix4d(Gf.Matrix3d(*Rw_.T.flatten().tolist()), Gf.Vec3d(0, 0, 0)).ExtractRotationQuat()
+            qi = Gf.Matrix4d(Gf.Matrix3d(*Ri_.T.flatten().tolist()), Gf.Vec3d(0, 0, 0)).ExtractRotationQuat()
+            q = Gf.Slerp(b, qi, qw)
+            rots.append(Gf.Quatf(q.GetReal(), Gf.Vec3f(q.GetImaginary())))
+            trs.append(Gf.Vec3f(*map(float, b * tw_ + (1 - b) * ti_)))
+        self.anim.GetRotationsAttr().Set(rots)
+        self.anim.GetTranslationsAttr().Set(trs)
+        self._xf_t.Set(Gf.Vec3d(self.x, self.y, 0.0))
+        yaw = self.heading - self._yaw0
+        self._xf_r.Set(math.degrees(yaw))
+        Rw = _rz(yaw); tw = np.array([self.x, self.y, 0.0])
+        Pw, Pi = w[2], i_[2]
+        P = {k: b * Pw[k] + (1 - b) * Pi[k] for k in Pw}
+        caps = [(Rw @ (self._skel_R @ P[a] + self._skel_t) + tw, Rw @ (self._skel_R @ P[c] + self._skel_t) + tw, r)
+                for a, c, r in self.caps if a in P and c in P]
+        dev = self.rs.device
+        self._caps_w = (torch.tensor(np.array([c[0] for c in caps]), dtype=torch.float32, device=dev),
+                        torch.tensor(np.array([c[1] for c in caps]), dtype=torch.float32, device=dev),
+                        torch.tensor([c[2] for c in caps], dtype=torch.float32, device=dev))

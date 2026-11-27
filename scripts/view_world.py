@@ -12,6 +12,7 @@ The world's RTX exposure is the one ros2_sim.py --world uses (WORLD_EXPOSURE), o
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -32,20 +33,33 @@ parser.add_argument("--path", default="", help="closed loop x,y;x,y;... (smoothe
 parser.add_argument("--speed", type=float, default=1.5, help="--path: speed [m/s]")
 parser.add_argument("--people", default="", help="avatar USD (sim-assets tools/people/build_avatar.py): put the world's "
                     "default people in (PEOPLE: walkers on routes, standing ones), unicorn_sim.worlds.people")
+parser.add_argument("--isaac-people", action="store_true", help="also NVIDIA's own people (Isaac 6.2 library) on the "
+                    "world's ISAAC_PEOPLE routes, with NVIDIA's motion-capture walk (MocapPerson)")
+parser.add_argument("--procedural", action="store_true", help="--people: our own procedural gait instead of NVIDIA's "
+                    "motion-capture clips")
 parser.add_argument("--seconds", type=float, default=0.0)
+parser.add_argument("--snap", default="", help="also save frames of the viewport camera (eye/target) every 0.2 s into this "
+                    "folder and a GIF at the end (needs --seconds)")
 parser.add_argument("--exposure", type=float, default=None)
 parser.add_argument("--eye", default="", help="viewport eye x,y,z (default per world)")
 parser.add_argument("--target", default="", help="viewport target x,y,z")
 add_launcher_args(parser)
 args = parser.parse_args()
+if args.snap:
+    args.enable_cameras = True
 
 # room_i104: a loop inside where the duct track lay on 2026-11-26 (west duct x ~1.0, south duct y ~-1.2, the east diagonal
 # duct, round the S-shaped duct at x 2.5-3.0, y 1.7-3.6), >= 0.6 m from where the ducts were
 PATHS = {"ducts": "1.7,1.0;2.4,-0.3;4.0,-0.6;5.5,-0.6;6.1,-0.2;5.9,0.7;5.0,2.1;4.0,2.9;3.2,4.1;2.0,4.0;1.6,2.8"}
 
 # per world: people (name, route [(x, y, pause_s)], speed); one point = stands there facing `heading`
-PEOPLE = {"room_i104": [("walker", [(0.3, -1.6, 2.0), (0.3, 4.6, 2.0)], 1.2, 0.0),     # west of the old duct loop
+PEOPLE = {"room_i104": [("walker", [(0.8, -1.6, 2.0), (0.8, 4.6, 2.0)], 1.2, 0.0),     # west of the old duct loop
                         ("stander", [(2.9, 2.6, 0.0)], 0.0, -1.2)]}                    # inside it, where the S duct lay
+
+# per world: NVIDIA characters (Isaac/People/Characters/<name>) on routes, motion-capture walk
+ISAAC_PEOPLE = {"room_i104": [("male_adult_construction_05_new", [(7.2, -1.8, 1.5), (7.2, 3.8, 1.5)], 1.3),
+                              ("F_Business_02", [(0.2, 6.0, 2.0), (4.0, 6.0, 2.0)], 1.2),
+                              ("M_Medical_01", [(4.6, -1.6, 0.0)], 0.0)]}
 
 # per world: car start, a free loop to drive, the first viewport
 DEFAULTS = {"room_i104": {"start": "3.0,-15.5,0", "eye": "8.0,-17.0,3.0", "target": "1.0,-6.0,0.3"},
@@ -93,13 +107,34 @@ def main() -> None:
             floor.SetActive(False)
         set_exposure(args.exposure if args.exposure is not None else WORLD_EXPOSURE.get(args.world, 0.0))
         people = []
-        if args.people:
-            from unicorn_sim.worlds.people import Pedestrian
+        from unicorn_sim.worlds.people import LIB, MocapPerson, Pedestrian
 
+        if args.people:
             for nm, route, sp, hd in PEOPLE.get(args.world, []):
-                people.append(Pedestrian(rs, os.path.abspath(args.people), nm, route, speed=sp or 1.0, heading=hd))
+                if args.procedural:
+                    people.append(Pedestrian(rs, os.path.abspath(args.people), nm, route, speed=sp or 1.0, heading=hd))
+                else:
+                    people.append(MocapPerson(rs, os.path.abspath(args.people), nm, route, kind="ours", speed=sp or 1.0,
+                                              heading=hd))
+        if args.isaac_people:
+            for i, (ch, route, sp) in enumerate(ISAAC_PEOPLE.get(args.world, [])):
+                people.append(MocapPerson(rs, f"{LIB}/Characters/{ch}/{ch}.usd", f"isaac{i}", route, kind="reallusion",
+                                          speed=sp or 1.0, heading=math.pi / 2))
+        cam = None
+        if args.snap:
+            from isaaclab.sensors import Camera, CameraCfg
+
+            os.makedirs(args.snap, exist_ok=True)
+            cam = Camera(CameraCfg(prim_path="/World/SnapCam", update_period=0.0, height=540, width=960, data_types=["rgb"],
+                                   spawn=sim_utils.PinholeCameraCfg(focal_length=16.0, horizontal_aperture=20.955,
+                                                                    clipping_range=(0.05, 200.0))))
         sim.reset()
         rs.start()
+        if cam is not None:
+            import torch as _t
+            cam.set_world_poses_from_view(_t.tensor([eye], device=rs.device, dtype=_t.float32),
+                                          _t.tensor([target], device=rs.device, dtype=_t.float32))
+        snaps = []
         sim.set_camera_view(eye, target)
         print(f"[view_world] {usd} up; viewer: WebRTC client -> {os.environ.get('PUBLIC_IP', '127.0.0.1')}", flush=True)
         t0 = time.time()
@@ -132,7 +167,18 @@ def main() -> None:
                 x, y, yaw = (float(t[0]) for t in rs.pose())
                 laps = f", laps {drive.lap_times}" if drive is not None else ""
                 print(f"[view_world] t={k * rs.dt:6.1f} s pose=({x:.2f}, {y:.2f}, {yaw:.2f}){laps}", flush=True)
+            if cam is not None and k % 40 == 0:
+                sim.render()
+                cam.update(rs.dt, force_recompute=True)
+                im = cam.data.output["rgb"][0, ..., :3]
+                im = (im.torch if hasattr(im, "torch") else _t.as_tensor(im)).cpu().numpy().astype("uint8")
+                from PIL import Image as _I
+                fn = os.path.join(args.snap, f"f_{len(snaps):03d}.png"); _I.fromarray(im).save(fn); snaps.append(fn)
             if args.seconds and time.time() - t0 > args.seconds:
+                if snaps:
+                    from PIL import Image as _I
+                    ims = [_I.open(f).resize((480, 270)) for f in snaps]
+                    ims[0].save(os.path.join(args.snap, "scene.gif"), save_all=True, append_images=ims[1:], duration=200, loop=0)
                 break
         os._exit(0)
 
