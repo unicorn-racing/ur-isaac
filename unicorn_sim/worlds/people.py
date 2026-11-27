@@ -90,6 +90,7 @@ class Pedestrian:
         self.x, self.y = self.route[0][0], self.route[0][1]
         self.heading = heading if len(self.route) == 1 else math.atan2(self.route[1][1] - self.y, self.route[1][0] - self.x)
         self.seg, self.wait, self.phase, self.walking = 0, self.route[0][2], 0.0, False
+        self.amp, self._pt = 0.0, None
         self._t = None
         self._caps_w = None
         rs.add_occluder(self.occlude)
@@ -128,35 +129,45 @@ class Pedestrian:
 
     # --- pose: joint rotations (model frame: x forward, y left, z up) and forward kinematics
     def _pose(self, t: float):
+        """Joint rotations for the gait phase. The gait amplitude ramps in and out over ~0.4 s (no snap between
+        standing and walking). Walk: hip flexion +25 / -12 deg, knee flexes 12 deg in stance and ~60 in swing,
+        ankle roll, pelvis twist 5 deg and side tilt 3 deg with a 2 cm sway over the stance foot, chest counter-turn,
+        head kept looking ahead, a 3 deg forward lean, arms swinging opposite to the legs (18 deg forward, 10 back)
+        with the elbow bending more on the forward swing. Standing: a slow weight sway and breathing."""
         th = 2 * math.pi * self.phase
         L = {k: np.eye(3) for k in self.order}
         down = {"l": _rx(-self.arm_down), "r": _rx(self.arm_down)}   # bring A-pose arms to hang
+        dt = 0.0 if self._pt is None else max(0.0, t - self._pt)
+        self._pt = t
+        target = min(1.0, self.speed / 1.3) if self.walking else 0.0
+        self.amp += (target - self.amp) * min(1.0, dt / 0.15)
+        A = self.amp
+        sway_y = 0.0
+        for s, off, sg in (("l", 0.0, 1), ("r", math.pi, -1)):
+            q = th + off
+            sq = math.sin(q)
+            hip = math.radians(18.5 * sq + 6.5) * A                                  # +25 forward, -12 back
+            knee = math.radians(12 * max(0.0, math.sin(q + 0.6)) + 48 * max(0.0, math.cos(q + math.radians(35))) ** 3) * A
+            ankle = math.radians(12) * A * math.sin(q - math.radians(40))
+            L[f"{s}_hip"] = _ry(-hip)
+            L[f"{s}_knee"] = _ry(knee)
+            L[f"{s}_ankle"] = _ry(-ankle)
+            swing = math.radians(14 * -sq + 4 * max(0.0, -sq)) * A                   # opposite to the leg
+            L[f"{s}_shoulder"] = _ry(-swing) @ down[s] @ _rx(math.radians(3 * sg))
+            L[f"{s}_elbow"] = _ry(-math.radians(12 + 22 * A * max(0.0, -sq)))
+        breath = math.sin(2 * math.pi * 0.25 * t)
+        L["pelvis"] = _rz(math.radians(5) * A * math.sin(th)) @ _rx(math.radians(3) * A * math.cos(th)
+                                                                      + (1 - A) * math.radians(1.2) * math.sin(0.5 * t))
+        L["spine"] = _ry(math.radians(3) * A)
+        L["chest"] = _rz(-math.radians(7) * A * math.sin(th)) @ _rx(math.radians(0.6) * breath * (1 - A))
+        L["neck"] = _rz(math.radians(2) * A * math.sin(th))
+        sway_y = 0.02 * A * math.cos(th)
         bob = 0.0
-        if self.walking:
-            a = min(1.0, self.speed / 1.3)
-            for s, off in (("l", 0.0), ("r", math.pi)):
-                q = th + off
-                hip = math.radians(24) * a * math.sin(q)
-                knee = math.radians(8 + 50 * a * max(0.0, math.cos(q + math.radians(30))) ** 2)
-                ankle = math.radians(10) * a * math.sin(q - math.radians(40))
-                L[f"{s}_hip"] = _ry(-hip)
-                L[f"{s}_knee"] = _ry(knee)
-                L[f"{s}_ankle"] = _ry(-ankle)
-                L[f"{s}_shoulder"] = _ry(0.55 * hip) @ down[s] @ _rx(math.radians(4 if s == "l" else -4))
-                L[f"{s}_elbow"] = _ry(-math.radians(15 + 12 * a * max(0.0, -math.sin(q))))
-            L["pelvis"] = _rz(math.radians(4) * a * math.sin(th))
-            L["chest"] = _rz(-math.radians(6) * a * math.sin(th))
-        else:
-            sway = math.radians(1.0) * math.sin(0.6 * t)
-            L["pelvis"] = _rx(sway)
-            for s, sg in (("l", 1), ("r", -1)):
-                L[f"{s}_shoulder"] = down[s] @ _rx(math.radians(3 * sg))
-                L[f"{s}_elbow"] = _ry(-math.radians(10))
         R, p = {}, {}
         for k in self.order:
             par = self.parent[k]
             if par is None:
-                R[k], p[k] = L[k], self.rest[k] + np.array([0.0, 0.0, bob])
+                R[k], p[k] = L[k], self.rest[k] + np.array([0.0, sway_y, bob])
             else:
                 R[k] = R[par] @ L[k]
                 p[k] = p[par] + R[par] @ (self.rest[k] - self.rest[par])
