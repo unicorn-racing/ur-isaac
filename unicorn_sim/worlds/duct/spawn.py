@@ -24,16 +24,18 @@ DUCT_PRIM = "/World/Duct"
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
 CLOTH_COLOUR = (0.78, 0.60, 0.05)
 RIB_COLOUR = (0.03, 0.03, 0.03)
+ALU_COLOUR = (0.80, 0.80, 0.82)        # look "alu" (track.json duct.look): aluminium-foil flex duct
+ALU_RING_COLOUR = (0.52, 0.52, 0.55)
 
 
-def _material(stage, path: str, colour, roughness: float, ior: float, weave: bool):
+def _material(stage, path: str, colour, roughness: float, ior: float, weave: bool, metallic: float = 0.0):
     from pxr import Gf, Sdf, UsdShade
 
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/surface")
     sh.CreateIdAttr("UsdPreviewSurface")
     sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*colour))
-    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(float(metallic))
     sh.CreateInput("ior", Sdf.ValueTypeNames.Float).Set(float(ior))
     rough = sh.CreateInput("roughness", Sdf.ValueTypeNames.Float)
     rough.Set(float(roughness))
@@ -91,8 +93,15 @@ def spawn_duct_track(layout: DuctLayout, prim_path: str = DUCT_PRIM, friction: t
     stage = sim_utils.get_current_stage()
     UsdGeom.Xform.Define(stage, prim_path)
     UsdGeom.Xform.Define(stage, prim_path + "/visual")
-    cloth = _material(stage, prim_path + "/Looks/fabric", CLOTH_COLOUR, 1.0, 1.02, weave=True)
-    rib = _material(stage, prim_path + "/Looks/hoop", RIB_COLOUR, 0.55, 1.45, weave=False)
+    look = layout.track.get("duct", {}).get("look", "fabric")
+    if look == "alu":       # flexible aluminium-foil duct (lab room I104): silver sleeve, darker corrugation rings
+        cloth = _material(stage, prim_path + "/Looks/alu", ALU_COLOUR, 0.35, 1.5, weave=False, metallic=0.35)
+        rib = _material(stage, prim_path + "/Looks/alu_ring", ALU_RING_COLOUR, 0.45, 1.5, weave=False, metallic=0.35)
+        rib_period = 0.03
+    else:
+        cloth = _material(stage, prim_path + "/Looks/fabric", CLOTH_COLOUR, 1.0, 1.02, weave=True)
+        rib = _material(stage, prim_path + "/Looks/hoop", RIB_COLOUR, 0.55, 1.45, weave=False)
+        rib_period = 0.1
     D = layout.diameter
     info = {"duct_prim": prim_path, "diameter": D, "runs": {}}
     n_caps = 0
@@ -109,7 +118,7 @@ def spawn_duct_track(layout: DuctLayout, prim_path: str = DUCT_PRIM, friction: t
         UsdShade.MaterialBindingAPI.Apply(m.GetPrim()).Bind(cloth)
         nr = 0
         if ribs:
-            rv, rt = rib_mesh(run["points"], closed, D, period=0.1)
+            rv, rt = rib_mesh(run["points"], closed, D, period=rib_period)
             rm = _mesh(stage, f"{prim_path}/visual/{name}_ribs", rv, rt, RIB_COLOUR)
             UsdShade.MaterialBindingAPI.Apply(rm.GetPrim()).Bind(rib)
             nr = len(rt)

@@ -1,0 +1,7 @@
+# duct track i104_alu_v1: aluminium-foil flex ducts (D 0.3 m) in lab room I104, first draft from phone photos (2026-11-28)
+# edit: python scripts/duct/duct_editor.py --layout i104_alu_v1   (browser, drag the points)
+name: i104_alu_v1
+hall: room_i104
+track: i104_alu_v1.track.json
+transform: {x: 0.0, y: 0.0, yaw_deg: 0.0}   # track frame = room frame
+start: {s: 0.0, d: 0.0}

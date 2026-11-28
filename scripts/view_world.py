@@ -37,6 +37,8 @@ parser.add_argument("--isaac-people", action="store_true", help="also NVIDIA's o
                     "world's ISAAC_PEOPLE routes, with NVIDIA's motion-capture walk (MocapPerson)")
 parser.add_argument("--procedural", action="store_true", help="--people: our own procedural gait instead of NVIDIA's "
                     "motion-capture clips")
+parser.add_argument("--track", default="", help="duct track layout (unicorn_sim/worlds/duct/layouts/<name>.yaml): its ducts "
+                    "are built in the world; with --path track the car follows the layout's centre line")
 parser.add_argument("--seconds", type=float, default=0.0)
 parser.add_argument("--snap", default="", help="also save frames of the viewport camera (eye/target) every 0.2 s into this "
                     "folder and a GIF at the end (needs --seconds)")
@@ -83,7 +85,11 @@ def main() -> None:
 
         from unicorn_sim.demo import AutoDrive
 
-        P = np.array([vec(q) for q in PATHS.get(args.path, args.path).split(";") if q.strip()])
+        if args.path == "track":
+            from unicorn_sim.worlds.duct.layout import load_layout
+            P = np.asarray(load_layout(args.track).centerline_hall())[::6]
+        else:
+            P = np.array([vec(q) for q in PATHS.get(args.path, args.path).split(";") if q.strip()])
         for _ in range(4):        # Chaikin, closed
             Q = np.empty((2 * len(P), 2))
             Q[0::2] = 0.75 * P + 0.25 * np.roll(P, -1, 0); Q[1::2] = 0.25 * P + 0.75 * np.roll(P, -1, 0)
@@ -99,8 +105,12 @@ def main() -> None:
     sim_cfg = sim_utils.SimulationCfg(dt=0.005, device=args.device or "cuda:0")
     with launch_simulation(sim_cfg, args):
         sim = sim_utils.SimulationContext(sim_cfg)
-        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan",),
-                                    raycast_extra_targets=("/World/Hall/visual",)), sim)
+        targets = ("/World/Hall/visual",) + (("/World/Duct/visual",) if args.track else ())
+        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan",), raycast_extra_targets=targets), sim)
+        if args.track:
+            from unicorn_sim.worlds.duct.layout import load_layout
+            from unicorn_sim.worlds.duct.spawn import spawn_duct_track
+            print("[view_world] ducts", spawn_duct_track(load_layout(args.track)).get("capsules"), "capsules", flush=True)
         spawn_hall(usd, prim_path="/World/Hall", disable_ground=False)
         floor = sim_utils.get_current_stage().GetPrimAtPath("/World/Hall/collision/floor_col")
         if floor.IsValid():
