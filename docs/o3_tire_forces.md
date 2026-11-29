@@ -24,7 +24,7 @@ the 2026-11-15 physx probe, stock and real, gives identical arrays on `isaaclab3
 | substeps | `substeps` tire steps per physics step (default 4); in each the motor speed, the PI and a planar rigid-body predictor of the chassis (PhysX mass and yaw inertia) advance; the mean force is applied |
 
 Options (`tire_options`): `tire` normal / slick / taped, `substeps`, `fz_source`, `fz_tau` (low-pass of Fz), `diff`
-(`slip` default, `open`, `kinematic`), `predictor`, `front_coupling`, `open_diff`, `aero_drag`, `drivetrain` (`vesc`,
+(`offset` default since 2026-11-24, before `slip`; `open`, `kinematic`), `predictor`, `front_coupling`, `open_diff`, `aero_drag`, `drivetrain` (`vesc`,
 `ideal`), `physx_friction`, `iz_over_m` (> 0 changes the chassis yaw inertia; 0 = the USD's), `params_file`.
 Added 2026-11-23 (stream S4, `docs/o3_slip.md`): `diff=offset` (additive left/right split, bounded at any yaw rate),
 `fz_split` (`wheel` / `axle`), `mass_props` (`usd` / `fitted`), `split_clamp`; and `RacingSimCfg.steer_actuator="fitted"`

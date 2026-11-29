@@ -24,6 +24,8 @@ def add_args(g) -> None:
                         "in the hall; sets --world/--start from the layout and checks contact against the ducts. Default: none")
     g.add_argument("--track-map-dir", default=DEFAULT_MAP_DIR, help="--track: where the ducts' occupancy map is written")
     g.add_argument("--no-map-publish", action="store_true", help="do not publish /map (the stack's map_server or SLAM owns it)")
+    g.add_argument("--duct-look", default="yellow", choices=["yellow", "grey"],
+                   help="--track: duct colours: yellow fabric + black hoops (duct_sim, default) or grey + dark hoops (the hall's real ducts)")
 
 
 def resolve_args(args) -> None:
@@ -77,7 +79,7 @@ def setup(rs, args) -> dict:
 
     lay = args._duct_layout
     write_track_map(args)
-    info = spawn_duct_track(lay)
+    info = spawn_duct_track(lay, look=getattr(args, "duct_look", "yellow"))
     rs.map = load_map(args._duct_map)
     rs._edt = rs._distance_field()
     sx, sy, syaw = (float(v) for v in args.start.split(","))

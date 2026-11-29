@@ -1,0 +1,7 @@
+# duct track hall_asym_v1: rounded polygon (centre line 40.1 m, corners 101 deg r 2, 28 deg r 2.6, -28 deg r 2.6, -28 deg r 2.6, 28 deg r 2.6, 89 deg r 1.8, 84 deg r 3.4, 85 deg r 2.2), lane 1.8 m (side 6: 1.6 m), ducts D 0.4 m
+# made by scripts/duct/make_poly_layout.py --name hall_asym_v1 --vertices 5.2,-6,2.0; 5.2,-2.4,2.6; 3.8,0.2,2.6; 3.8,1.8,2.6; 5.2,4.4,2.6; 5.2,7.2,1.8; -3.5,7.3,3.4; -4.8,-4,2.2 --lane 1.8 --side-lanes 6:1.6 --check-fig <fig.png>
+name: hall_asym_v1
+hall: hall_v2
+track: hall_asym_v1.track.json
+transform: {x: 10.0971, y: 3.0494, yaw_deg: -14.6250}   # track frame -> hall floor frame F (room a, b = 9.0, 5.5)
+start: {s: 0.0, d: 0.0}   # middle of the first side, heading along the centre line (counter-clockwise)

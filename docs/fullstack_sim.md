@@ -56,6 +56,8 @@ taskset, and thread limits. It went away only when that job was paused.
 1. Mapping with `imu_topic: ""`. The installed `target/slam-ros/release/slam_node` (built 2026-11-16 04:39) predates the
    source fix "Mapping mode: before 2026-11-16 the samples went to the localizer only" (`slam_node.rs:806`). With an IMU
    topic set, the mapper never started, and `/slam/write_map` answered `no map yet`. It also writes no `.pbstream`.
+   Way out without touching racestack: build slam_node from racestack's current source into a folder of your own and use it
+   for mapping and race (section "Your own slam_node build" below).
 2. Map clean-up: 255 on the free component holding the map origin, 0 elsewhere, small holes (< 1 m²) filled. The raw
    SLAM ring touches unknown cells, so it is not a closed free region. The planner refuses the raw map, and also refuses
    the component before the holes are filled ("Problem not solvable").
@@ -66,3 +68,42 @@ taskset, and thread limits. It went away only when that job was paused.
 4. Speed: `speed_scaling.yaml` with one sector, scaling 0.4, `fix_sector_compounding: true`. Lap times of about 21 s
    (the planner's estimate is 8.75 s at x1.0) and v ≤ 2.8 m/s show that it took effect.
 5. The sim stops a moment after the stack. A contact in that gap (`d_race2` at 151.3 s, car coasting) is not a racing contact.
+
+## Asymmetric track and real time under CPU load (2026-11-24, asym-track)
+
+`TRACK=hall_asym_v1 MAP=hall_asym_slam racing-sim stack all <out>` runs the same pipeline on the asymmetric layout (results
+`2026-11-24-asym-track/`). With other jobs on the machine (load 6-10) the default
+sensors (`scan,mid360,imu`) ran at RTF 0.74-0.96. The sim needs about 0.94 s of wall time per simulated second even on an idle
+machine, and about 0.21 s of that is the Mid-360, which racestack does not subscribe to. `SENSORS=scan,imu` brought the
+same runs to RTF 0.988-1.000. Use it for stack runs when the machine is shared. racestack's nodes ignore `use_sim_time`
+(`ros/src/lib.rs`: "use_sim_time is set but not supported; using system time"), so `--time sim` is not a way out.
+`SIM_CPUS`/`STACK_CPUS` pinning to the two CCDs made it worse (mapping RTF 0.69).
+
+## Your own slam_node build (2026-11-24, slam-build)
+
+```bash
+RACESTACK=<racestack checkout> scripts/fullstack/build_slam_node.sh <build_dir>     # racestack's ros/slam_install.sh, checkout read-only
+SLAM_BUILD=<build_dir> MAP_IMU=1 TRACK=hall_asym_v1 MAP=hall_asym_slam SENSORS=scan,imu racing-sim stack all <out>
+```
+
+`build_slam_node.sh` mounts the racestack checkout read-only, copies its cargo cache once, and writes the binary and an ament prefix
+into `<build_dir>` (with `build_info.txt`: racestack and lidar2d-slam commits, sha256). `SLAM_BUILD` puts that prefix in front of
+racestack's `target/slam-ros/prefix` for every container of `run_fullstack.sh`, so mapping, the race launch file and slam_node all
+come from the same build. `MAP_IMU=1` keeps `/imu/data` in mapping (default still off, for the 2026-11-16 build). When mapping
+wrote a `.pbstream`, `racing-sim stack all` localizes on it; `LOCALIZE_ON=raw` keeps the raw-map behaviour.
+
+Results (2026-11-24, `results/2026-11-24-asym-newslam/`, three races per arm at x 0.4, `SENSORS=scan,imu`, same afternoon, load 2-9):
+
+| arm | slam_node | mapping IMU | localizes on | contacts | relocalization searches / Ambiguous per run | SLAM RMSE [m] |
+|---|---|---|---|---|---|---|
+| asym B | 2026-11-16 | off | raw pgm | 0, 1, 1 | 37-44 / 23-27 | 0.19-0.26 |
+| asym C | 2026-11-24 | off | raw pgm | 4, 2, 1 | 61-70 / 44-54 | 0.25-0.41 |
+| asym D | 2026-11-24 | on (A's map) | raw pgm | 0, 0, 0 | 35-48 / 18-25 | 0.20-0.22 |
+| asym E | 2026-11-24 | off (C's map) | .pbstream | 0, 0, 0 | 0-2 / 0 | 0.17-0.18 |
+| asym A | 2026-11-24 | on | .pbstream | 0, 0, 0 | 1-3 / 0 | 0.17-0.19 |
+| oval | 2026-11-24 | on | .pbstream | 0, 0, 0 (6 laps each, 20.25-20.75 s) | 1 / 0 | 0.19-0.20 |
+
+Localizing on the mapping run's `.pbstream` is what removes the look-alike problem; the new build alone (C) and IMU mapping alone
+(D) do not. E and C share one map, so the effect does not come from the map. On the oval the earlier runs had 4-8 far
+look-alike candidates per run and 5/1/8 contacts. The RMSE maxima (0.85-0.92 m) are all in the first second, while the car
+stands and the localizer settles on the map origin.
