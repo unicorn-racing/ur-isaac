@@ -142,7 +142,7 @@ race)
   WPMOUNT=(-v "$OVERLAY/share/stack_master/maps/$MAP/global_waypoints.json:/work/unicorn-racing-stack/stack_master/maps/f/global_waypoints.json:ro")
   "${DOCK[@]}" --name "$TAG-stack" -v "$OVERLAY:/overlay:ro" "${WPMOUNT[@]}" -e OVL=/overlay "$STACK_IMAGE" bash -c "$ENVSH;
       python3 /hm/scripts/fullstack/record_odom.py --out /out/odom_est_truth.csv --seconds $((DUR + STARTUP + 5)) &
-      python3 /hm/scripts/fullstack/init_pose.py --pose 0,0,0 --check-topic /car_state/odom --tol ${INIT_TOL:-1.0} --timeout $((STARTUP + 40)) \
+      python3 /hm/scripts/fullstack/init_pose.py --pose ${INIT_POSE:-0,0,0} --check-topic /car_state/odom --tol ${INIT_TOL:-1.0} --timeout $((STARTUP + 40)) \
           --log /out/init_pose.json > /out/init_pose.log 2>&1 &
       exec python3 ros/run_scenario.py --launch 'unicorn_slam_nodes race_sim_slam.launch.xml' --duration $DUR --startup $STARTUP \
         --out /out/scenario.json --log /out/launch.log --map $MAP --args map:=$MAP sim_backend:=isaac use_zoo_driver:=false \

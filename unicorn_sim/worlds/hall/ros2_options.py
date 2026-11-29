@@ -61,6 +61,9 @@ def add_args(parser) -> None:
     g.add_argument("--world-exposure", type=float, default=None,
                    help="--world: RTX exposure in stops (camera images, viewport, livestream). Default: per world "
                         "(hall_v2 +1, room_i104 +0.5; WORLD_EXPOSURE)")
+    g.add_argument("--viz-hz", type=float, default=30.0, help="redraw rate of an open GUI window / livestream [Hz] "
+                   "(RacingSimCfg.viz_hz; lower it to keep real time, e.g. 10)")
+    g.add_argument("--view", default="", help="GUI camera eye and target ex,ey,ez,tx,ty,tz (default: behind the start pose)")
     g.add_argument("--hall-usd", default="", help="--world: the hall USD (default: <assets>/<world>/<world>_flat.usda)")
     g.add_argument("--command-map", default="", choices=["", "car"],
                    help="car = the real car's VESC conversion and identified actuator maps on every command (speed x 1.087, "
@@ -95,11 +98,12 @@ def track_map_yaml(args) -> str:
 
 
 def cfg_kwargs(args) -> dict:
+    viz = {"viz_hz": args.viz_hz} if getattr(args, "viz_hz", 30.0) != 30.0 else {}
     if not args.world:
-        return {}
+        return viz
     from unicorn_sim.worlds.duct import ros2_track
 
-    return {"raycast_extra_targets": (HALL_PRIM + "/visual",) + ros2_track.raycast_targets(args)}
+    return {"raycast_extra_targets": (HALL_PRIM + "/visual",) + ros2_track.raycast_targets(args), **viz}
 
 
 def setup(rs, args) -> dict:

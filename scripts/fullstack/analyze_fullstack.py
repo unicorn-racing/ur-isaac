@@ -91,7 +91,9 @@ def main() -> None:
         t["clear"] = clearance(t, tree)
         idx = ctree.query(np.column_stack([t.x, t.y]))[1]
         n = len(cl)
-        wrap = np.flatnonzero((idx[:-1] > 0.8 * n) & (idx[1:] < 0.2 * n)) + 1
+        fwd = np.flatnonzero((idx[:-1] > 0.8 * n) & (idx[1:] < 0.2 * n)) + 1
+        bwd = np.flatnonzero((idx[:-1] < 0.2 * n) & (idx[1:] > 0.8 * n)) + 1   # driving the track the other way round
+        wrap = fwd if len(fwd) >= len(bwd) else bwd
         moving = np.flatnonzero(t.vx.values > 0.2)
         t_move = float(t.t.values[moving[0]]) if len(moving) else 0.0
         cont = np.asarray(S.get("wall_contact_times", []), float)

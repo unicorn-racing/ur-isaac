@@ -20,7 +20,6 @@ TAGSUF=${TAG_SUFFIX:-}
 for S in $SCALES; do
   OUT=$BASE/sweep/s${S}${TAGSUF}
   mkdir -p "$OUT"
-  ln -sfn "$BASE/a_map" "$OUT/a_map" 2>/dev/null || true
   "$PY" "$FS/make_fullstack_overlay.py" "$OUT/overlay" --map-dir "$BASE/c_map/$MAP" --speed-scale "$S" \
       --controller-from "$CTRL" --sm-from "$SM" > "$OUT/overlay.log" 2>&1
   M=$OUT/overlay/share/stack_master/maps/$MAP
@@ -30,6 +29,6 @@ for S in $SCALES; do
   else SLAM_MAP=/overlay/share/stack_master/maps/$MAP/${MAP}_raw.yaml; fi
   echo "[sweep] scale $S: race ${RACE_S} s -> $OUT"
   SEED=${SEED:-1} OVERLAY=$OUT/overlay SLAM_MAP=$SLAM_MAP bash "$FS/run_fullstack.sh" race "$OUT/d_race" "$RACE_S" > "$OUT/race.log" 2>&1 || true
-  "$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --layout "${TRACK:-hall_oval_v1}" > "$OUT/analyze.log" 2>&1 || true
+  "$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --map-run d_race --layout "${TRACK:-hall_oval_v1}" > "$OUT/analyze.log" 2>&1 || true
   grep -A12 -i "lap" "$OUT/laps.md" 2>/dev/null | head -14 || true
 done

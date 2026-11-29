@@ -212,6 +212,9 @@ class RacingSimCfg:
     ground_color: tuple[float, float, float] | None = (0.16, 0.17, 0.19)
     wall_color: tuple[float, float, float] = (1.0, 0.5, 0.0)
     light_intensity: float = 1200.0
+    viz_hz: float = 30.0
+    """How often an open visualizer (GUI window, livestream) is redrawn [Hz]. Lower it to keep real time with a window
+    open (2026-11-29: the I104 room + duct track at 30 Hz ran at RTF 0.70-0.74 on the RTX 4080 SUPER)."""
     single_track_params: dict = field(default_factory=dict)
     vehicle_cfg_overrides: dict = field(default_factory=dict)
     """Keyword arguments for ``UNICORN_5.make_cfg`` (solver iterations, steering gains)."""
@@ -564,7 +567,7 @@ class RacingSim:
         self._wheel_odom = torch.zeros(self.num_envs, 3, device=self.device)   # x, y, yaw
         self._root_buf = torch.zeros(self.num_envs, 7, device=self.device)
         self._has_viz = bool(sim.has_active_visualizers())
-        self._render_every = max(1, int(round(1.0 / (30.0 * self.dt))))
+        self._render_every = max(1, int(round(1.0 / (max(cfg.viz_hz, 0.1) * self.dt))))
         off = car.ROS_BASE_IN_USD_BASE
         self._ros_off = torch.tensor(off, device=self.device, dtype=torch.float32)
         self._occluders: list = []   # add_occluder(): moving things the ray casters cannot see by themselves

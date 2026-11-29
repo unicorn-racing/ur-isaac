@@ -419,7 +419,11 @@ def main() -> None:
         )
         world_info = ros2_options.setup(rs, args)
         cmd_map = ros2_options.command_map(args)
-        sim.set_camera_view(eye=(start[0] - 3.0, start[1] - 3.0, 3.0), target=(start[0], start[1], 0.0))
+        if getattr(args, "view", ""):
+            v_ = [float(x) for x in args.view.split(",")]
+            sim.set_camera_view(eye=tuple(v_[:3]), target=tuple(v_[3:6]))
+        else:
+            sim.set_camera_view(eye=(start[0] - 3.0, start[1] - 3.0, 3.0), target=(start[0], start[1], 0.0))
         sim.reset()
         rs.start()
         steer_zero_on = args.steer_zero_std_deg > 0.0 or args.steer_zero_mean_deg != 0.0
