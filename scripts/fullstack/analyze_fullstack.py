@@ -140,7 +140,29 @@ def main() -> None:
     sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "duct"))
     from make_oval_layout import HALLS, hall_slice
 
-    pts, lab = hall_slice(HALLS[lay.hall][1])
+    if lay.hall in HALLS:
+        pts, lab = hall_slice(HALLS[lay.hall][1])
+    else:                       # room worlds (room_i104): walls, pillars and furniture boxes from <assets>/<world>/*.json
+        from unicorn_sim import paths as _p
+        pts, lab = [], []
+        d_ = os.path.join(_p.assets_root(), lay.hall)
+        sp = json.load(open(os.path.join(d_, f"{lay.hall}_spec.json")))
+        poly = np.vstack([sp["polygon"], sp["polygon"][:1]])
+        for a_, b_ in zip(poly[:-1], poly[1:]):
+            t_ = np.linspace(0, 1, max(2, int(np.hypot(*(b_ - a_)) / 0.02)))[:, None]
+            pts.append(a_ + t_ * (b_ - a_)); lab += ["wall"] * len(t_)
+        boxes = [("pilaster", pl["box"]) for pl in sp.get("pillars", [])]
+        of = os.path.join(d_, f"{lay.hall}_objects.json")
+        if os.path.isfile(of):
+            for o in json.load(open(of))["objects"]:
+                (cx_, cy_), (w_, h_) = o["center"], o["size"][:2]
+                boxes.append(("object", [cx_ - w_ / 2, cx_ + w_ / 2, cy_ - h_ / 2, cy_ + h_ / 2]))
+        for nm_, (x0_, x1_, y0_, y1_) in boxes:
+            q = np.array([[x0_, y0_], [x1_, y0_], [x1_, y1_], [x0_, y1_], [x0_, y0_]])
+            for a_, b_ in zip(q[:-1], q[1:]):
+                t_ = np.linspace(0, 1, max(2, int(np.hypot(*(b_ - a_)) / 0.02)))[:, None]
+                pts.append(a_ + t_ * (b_ - a_)); lab += [nm_] * len(t_)
+        pts, lab = np.vstack(pts), np.array(lab)
     fig, axs = plt.subplots(1, 2, figsize=(13, 7.2), gridspec_kw={"width_ratios": [1.0, 1.25]})
     ax = axs[0]
     for nme, col in (("wall", "0.45"), ("curtain", "0.65"), ("object", "tab:green"), ("stage", "tab:purple"),
@@ -151,11 +173,11 @@ def main() -> None:
     for r in runs_F:
         p = np.asarray(r["points"])
         ax.plot(p[:, 0], p[:, 1], "-", color="goldenrod", lw=2.5)
-    ax.plot([], [], "-", color="goldenrod", lw=2.5, label="ducts (Ø0.4 m)")
+    ax.plot([], [], "-", color="goldenrod", lw=2.5, label=f"ducts (Ø{lay.diameter:.1f} m)")
     sx, sy, syaw = lay.start_pose()
     ax.arrow(sx, sy, 1.0 * math.cos(syaw), 1.0 * math.sin(syaw), width=0.15, color="r", zorder=5)
     ax.set_aspect("equal")
-    ax.set_title(f"hall v2 (2D lidar slice 0.02-0.6 m) + duct track {lay.name}", fontsize=9)
+    ax.set_title(f"{lay.hall} + duct track {lay.name}", fontsize=9)
     ax.legend(fontsize=7, markerscale=10, loc="upper left")
     ax.set_xlabel("x F [m]")
     ax.set_ylabel("y F [m]")
