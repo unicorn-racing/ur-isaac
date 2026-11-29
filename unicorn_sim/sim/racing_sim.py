@@ -84,6 +84,13 @@ class RacingSimCfg:
     stops and an anti-roll bar per axle, so that roll and pitch per m/s^2 are the real car's
     (``UNICORN_5.apply_suspension``; ``--suspension real`` in the scripts). ``single_track`` ignores it."""
     wheel_actuator: str = "dc_motor"
+    wheel_speed_source: str = "auto"
+    """What :meth:`RacingSim.wheel_speed` (``/vesc/odom``, wheel odometry) reads: ``"motor"`` the O3 drivetrain's motor
+    speed (``TireForces.vw``, what the car's VESC reports from the motor ERPM), ``"joint"`` the mean rear wheel joint
+    velocity, ``"auto"`` motor with a tire model, joint without. Fix of 2026-11-29: with O3 the wheel joints only follow the
+    drivetrain through a saturated velocity drive (0.4 N*m, gain 1000) and chatter about +-0.3 m/s from step to step, so the
+    joint reading jumped in steps of up to 1.2 m/s (sampled at 100 Hz: flat for 0.1-0.5 s, then +-0.6 m/s) and dragged the
+    stack's localization 0.6-0.9 m ahead under hard braking; ``"joint"`` keeps the old behaviour."""
     ground_friction: tuple[float, float] = (1.0, 0.9)
     """Static and dynamic friction of the ground material."""
     use_ackermann_split: bool = True
@@ -954,6 +961,13 @@ class RacingSim:
         """Speed from the mean rear-wheel rotation [m/s] (what the motor encoder sees)."""
         if self._single_track is not None:
             return self._single_track.wheel_speed()
+        src = self.cfg.wheel_speed_source
+        if src not in ("auto", "motor", "joint"):
+            raise ValueError(f"wheel_speed_source {src!r}: auto, motor or joint")
+        if src != "joint" and self.tires is not None:
+            return self.tires.tf.vw.clone()
+        if src == "motor":
+            raise ValueError("wheel_speed_source='motor' needs a tire model (tire_model, --o3)")
         jv = _torch(self.robot.data.joint_vel)
         return jv[:, self._rear_ids].mean(dim=-1) * self.car.WHEEL_RADIUS
 

@@ -114,6 +114,9 @@ g.add_argument("--o3", "--tire-preset", dest="o3", default="", choices=["", "F"]
                     "--steer-actuator fitted (docs/o3_slip.md; unicorn_sim/o3_presets.py). Default: none")
 g.add_argument("--chassis", default="dw", choices=["dw", "light"], help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera)")
 g.add_argument("--wheel-actuator", default="dc_motor", choices=["dc_motor", "implicit"])
+g.add_argument("--wheel-speed", default="auto", choices=["auto", "motor", "joint"],
+               help="/vesc/odom speed: the O3 drivetrain's motor speed (auto with a tire model) or the rear wheel joints "
+                    "(joint: the behaviour before 2026-11-29, which jumped in steps with O3)")
 g.add_argument("--ground-friction", default="1.0,0.9", help="static,dynamic friction of the ground (physx dynamics)")
 g.add_argument("--dt", type=float, default=0.005, help="physics step [s]")
 g = parser.add_argument_group("sensors")
@@ -404,7 +407,7 @@ def main() -> None:
             RacingSimCfg(
                 map_yaml=ros2_options.track_map_yaml(args), wall_height=args.wall_height, wall_shape=args.walls, lidar_ground=args.lidar_ground,
                 start_pose=start, sensors=SENSORS,
-                dynamics=args.dynamics, suspension=args.suspension, wheel_actuator=args.wheel_actuator, ground_friction=friction,
+                dynamics=args.dynamics, suspension=args.suspension, wheel_actuator=args.wheel_actuator, wheel_speed_source=args.wheel_speed, ground_friction=friction,
                 mid360_points=args.mid360_points, **scan_opts,
                 camera_size=(cam_w, cam_h), camera_depth=args.camera_depth,
                 single_track_params=_single_track_params() if args.dynamics == "single_track" else {},
