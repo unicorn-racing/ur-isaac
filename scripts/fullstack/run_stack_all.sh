@@ -47,5 +47,5 @@ else SLAM_MAP=/overlay/share/stack_master/maps/$MAP/${MAP}_raw.yaml; fi
 echo "[stack] 4/5 race ($RACE_S s on the stack's own localization, map $(basename "$SLAM_MAP"))"
 SEED=${SEED:-1} OVERLAY=$OUT/overlay SLAM_MAP=$SLAM_MAP "$FS/run_fullstack.sh" race "$OUT/d_race" "$RACE_S"
 echo "[stack] 5/5 analysis"
-"$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --layout "${TRACK:-hall_oval_v1}" || true
+"$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --layout "${TRACK:-hall_oval_v1}" --speed-scale "${SPEED_SCALE:-0.4}" || true
 echo "[stack] done: $OUT (laps.md, fig_topview.png, gif_lap.gif)"

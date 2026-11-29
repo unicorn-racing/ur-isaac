@@ -69,6 +69,7 @@ def main() -> None:
     ap.add_argument("--layout", default="hall_oval_v1")
     ap.add_argument("--gif-run", default="", help="run for the lap GIF (default: the last of --runs)")
     ap.add_argument("--gif-lap", type=int, default=2)
+    ap.add_argument("--speed-scale", default="0.4", help="the races' speed scale, for the figure legend")
     ap.add_argument("--gif-speedup", type=float, default=2.2)
     a = ap.parse_args()
     from scipy.spatial import cKDTree
@@ -194,15 +195,16 @@ def main() -> None:
         cols[run] = cmap(k)
     for run, t in traces.items():
         i = out["runs"][run]
-        lbl = (f"{run}: mapping drive (map_drive, 1.2 m/s)" if run == a.map_run else
-               f"{run}: stack x0.4, laps {', '.join(str(x['time_s']) for x in i['laps'])} s")
+        lbl = (f"{run}: mapping drive (map_drive, 1.2 m/s)" if run == a.map_run and run not in a.runs else
+               f"{run}: stack x{a.speed_scale}, laps {', '.join(str(x['time_s']) for x in i['laps'])} s")
         ax.plot(t.x, t.y, "-", color=cols[run], lw=0.7, alpha=0.8, label=lbl)
         ct = np.asarray(i["contact_times"])
         if len(ct):
             j = np.searchsorted(t.t.values, ct).clip(0, len(t) - 1)
             ax.plot(t.x.values[j], t.y.values[j], "x", color=cols[run], ms=8, mew=2)
     ax.plot([], [], "kx", ms=8, mew=2, label="sim contact (body within 5 cm of a duct)")
-    ax.arrow(sx, sy, 0.8 * math.cos(syaw), 0.8 * math.sin(syaw), width=0.1, color="r", zorder=5)
+    t0 = traces[a.runs[-1]].iloc[0]   # the race's own start (the layout's start may face the other way)
+    ax.arrow(t0.x, t0.y, 0.8 * math.cos(t0.yaw), 0.8 * math.sin(t0.yaw), width=0.1, color="r", zorder=5)
     ax.set_aspect("equal")
     ax.legend(fontsize=7, loc="center")
     ax.set_title("driven paths (truth, F)", fontsize=9)
