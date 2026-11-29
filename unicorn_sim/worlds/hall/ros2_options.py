@@ -63,6 +63,11 @@ def add_args(parser) -> None:
                         "(hall_v2 +1, room_i104 +0.5; WORLD_EXPOSURE)")
     g.add_argument("--viz-hz", type=float, default=30.0, help="redraw rate of an open GUI window / livestream [Hz] "
                    "(RacingSimCfg.viz_hz; lower it to keep real time, e.g. 10)")
+    g.add_argument("--detection-box", action="store_true",
+                   help="RoboRacer-style detection box (12 x 12 x 20 cm) on the chassis over the rear axle (visual only)")
+    g.add_argument("--camera-mount", default="",
+                   help="front camera pose: 'box' = on the detection box's front face (UNICORN_5.BOX_CAMERA_MOUNT, 10 deg down), "
+                        "or x,y,z,pitch_deg in the ROS base frame. Default: the bumper mount of the car USD")
     g.add_argument("--view", default="", help="GUI camera eye and target ex,ey,ez,tx,ty,tz (default: behind the start pose)")
     g.add_argument("--hall-usd", default="", help="--world: the hall USD (default: <assets>/<world>/<world>_flat.usda)")
     g.add_argument("--command-map", default="", choices=["", "car"],
@@ -97,8 +102,26 @@ def track_map_yaml(args) -> str:
     return "" if args.world else args.map
 
 
+def camera_mount(args) -> tuple[tuple[float, float, float] | None, float]:
+    """(mount, pitch_deg) of --camera-mount (mount None = the USD's bumper mount)."""
+    v = getattr(args, "camera_mount", "")
+    if not v:
+        return None, 0.0
+    if v == "box":
+        from unicorn_sim.vehicles import UNICORN_5 as car
+
+        return tuple(car.BOX_CAMERA_MOUNT), float(car.BOX_CAMERA_PITCH_DEG)
+    x, y, z, p = (float(t) for t in v.split(","))
+    return (x, y, z), p
+
+
 def cfg_kwargs(args) -> dict:
     viz = {"viz_hz": args.viz_hz} if getattr(args, "viz_hz", 30.0) != 30.0 else {}
+    mount, pitch = camera_mount(args)
+    if mount is not None:
+        viz.update(camera_mount=mount, camera_pitch_deg=pitch)
+    if getattr(args, "detection_box", False):
+        viz["detection_box"] = True
     if not args.world:
         return viz
     from unicorn_sim.worlds.duct import ros2_track

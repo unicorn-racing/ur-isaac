@@ -201,6 +201,13 @@ class RacingSimCfg:
     mid360_downsample: int = 1
     camera_size: tuple[int, int] = (640, 480)
     camera_depth: bool = False
+    camera_mount: tuple[float, float, float] | None = None
+    """Camera position in the ROS base frame [m]; None = the USD's ``base_link/cam`` mount (bumper height)."""
+    camera_pitch_deg: float = 0.0
+    """Nose-down pitch of a ``camera_mount`` camera [deg]."""
+    detection_box: bool = False
+    """RoboRacer-style detection box on the chassis over the rear axle (12 x 12 x 20 cm, ``car.DETECTION_BOX_*``; visual
+    only, no mass or collider)."""
     seed: int = 0
     """Seed of the random draws: scan noise, steering zero, scan dropout / floor returns, the floor jitter and the
     IMU noise (separate streams, so switching one on does not change the others)."""
@@ -518,6 +525,10 @@ class RacingSim:
             ),
             "robot": replace(car.make_cfg(cfg.wheel_actuator, **vehicle_overrides(cfg)), prim_path=robot_ns),
         }
+        if cfg.detection_box:
+            if not hasattr(car, "make_detection_box"):
+                raise ValueError(f"detection_box: {car.__name__} has no detection box")
+            members["detection_box"] = car.make_detection_box(robot_ns)
         if "scan" in cfg.sensors:
             hokuyo = {}
             if tuple(cfg.scan_tilt_deg) != (0.0, 0.0):
@@ -543,7 +554,8 @@ class RacingSim:
         if "camera" in cfg.sensors:
             types = ("rgb", "distance_to_image_plane") if cfg.camera_depth else ("rgb",)
             members["camera"] = replace(
-                car.make_camera(robot_ns, width=cfg.camera_size[0], height=cfg.camera_size[1], data_types=types),
+                car.make_camera(robot_ns, width=cfg.camera_size[0], height=cfg.camera_size[1], data_types=types,
+                                mount=cfg.camera_mount, pitch_deg=cfg.camera_pitch_deg),
                 update_period=0.0,
             )
         if "imu" in cfg.sensors:

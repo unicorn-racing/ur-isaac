@@ -2,6 +2,11 @@
 
 ## 다음 버전 (작업 중, 2026-11-26 room-i104)
 
+- RoboRacer식 detection box(2026-11-29): `RacingSimCfg.detection_box` / `ros2_sim.py --detection-box`. 12 × 12 × 20 cm 흰 상자가
+  뒷바퀴 축 위 차체 윗면(USD z 0.030)에 선다(보이기만 함: 질량·충돌 없음, 라이다는 아직 못 봄).
+- 카메라 위치 `RacingSimCfg.camera_mount`, `camera_pitch_deg` / `--camera-mount box|x,y,z,pitch`. `box`는 상자 앞면
+  (0.065, 0, 0.24) m, 10° 아래(`UNICORN_5.BOX_CAMERA_MOUNT`): 높이 0.12–0.24 × 아래 0–30°의 RTX 후보에서 앞바퀴 둘이 다
+  보이고 지평선이 44 %에 오는 것으로 고름(`scripts/camera_mount_search.py`). ROS TF `camera`, `camera_optical`도 따라감.
 - 고침(2026-11-29): O3(타이어 모델)에서 `/vesc/odom` 속도(`RacingSim.wheel_speed()`)가 뒷바퀴 관절 속도였는데, O3의 바퀴 관절은
   포화된 속도 구동(0.4 N·m, 이득 1000)으로 구동계를 따라갈 뿐이라 매 걸음 약 ±0.3 m/s로 떨었다. 10 ms 안에 최대 1.25 m/s씩 뛰었고
   (참 속도 0.085), 100 Hz로 읽으면 0.1–0.5 s 평평하다가 ±0.6 m/s 계단이 되어 급제동 때 스택 위치 추정을 0.6–0.9 m 앞으로 끌었다.

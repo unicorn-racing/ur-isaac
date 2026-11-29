@@ -436,7 +436,8 @@ def main() -> None:
 
         steer_zero_log = [[0.0, steer_zero_deg()]]       # [episode start (sim time) [s], offset [deg]]
 
-        transforms = ros2_options.static_transforms(car.static_transforms(), args)
+        cam_mount, cam_pitch = ros2_options.camera_mount(args)
+        transforms = ros2_options.static_transforms(car.static_transforms(camera_mount=cam_mount, camera_pitch_deg=cam_pitch), args)
         if args.no_laser_tf:
             transforms.pop("laser", None)
         bridge = RacingRosBridge(
