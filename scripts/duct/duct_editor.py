@@ -209,7 +209,8 @@ document.getElementById('del').onclick=()=>{if(S.runs[sel]&&confirm(S.runs[sel].
 document.getElementById('dia').onchange=e=>{snap();S.duct.diameter=+e.target.value;draw()};
 document.getElementById('showc').onchange=draw;
 document.getElementById('undo').onclick=()=>{if(hist.length){S=JSON.parse(hist.pop());draw()}};
-async function save(){const r=await fetch('/api/save',{method:'POST',body:JSON.stringify(S)});const j=await r.json();
+async function save(){if(S.centerline_control)S.centerline=spline(S.centerline_control,true,0.05).map(p=>[+p[0].toFixed(4),+p[1].toFixed(4)]);
+  const r=await fetch('/api/save',{method:'POST',body:JSON.stringify(S)});const j=await r.json();
   alert(r.ok?'저장했습니다: '+j.saved:'저장 실패: '+j.error)}
 document.getElementById('save').onclick=save;
 fetch('/api/state').then(r=>r.json()).then(j=>{S=j.track;W=j.world;document.getElementById('title').textContent=j.layout+' ('+j.hall+')';
