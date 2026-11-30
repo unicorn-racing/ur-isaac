@@ -2,6 +2,8 @@
 
 ## 다음 버전 (작업 중, 2026-11-26 room-i104)
 
+- `unicorn_sim/worlds/race_props.py`(2026-11-30): 밖에서 움직이는 다른 차 `GhostCar`(상자·원기둥으로 만든 차 모양 + detection box,
+  카메라에 보임, 물리 없음, 라이다에는 안 보임)와 정적 장애물 상자 `spawn_box`(충돌체 있음). 카메라 스택 시험용.
 - RoboRacer식 detection box(2026-11-29): `RacingSimCfg.detection_box` / `ros2_sim.py --detection-box`. 12 × 12 × 20 cm 흰 상자가
   뒷바퀴 축 위 차체 윗면(USD z 0.030)에 선다(보이기만 함: 질량·충돌 없음, 라이다는 아직 못 봄).
 - 카메라 위치 `RacingSimCfg.camera_mount`, `camera_pitch_deg` / `--camera-mount box|x,y,z,pitch`. `box`는 상자 앞면
