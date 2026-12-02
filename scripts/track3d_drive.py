@@ -34,6 +34,12 @@ ap.add_argument("--physics-hz", type=int, default=240)
 ap.add_argument("--fps", type=int, default=30)
 ap.add_argument("--bank-max", type=float, default=None, help="override the track's bank at full curvature [deg]")
 ap.add_argument("--hill-scale", type=float, default=1.0, help="scale all hill and roller heights")
+ap.add_argument("--heightmap", default="", help="greyscale heightmap image for a terrain under the track")
+ap.add_argument("--terrain-size", type=float, default=44.0, help="terrain patch edge [m]")
+ap.add_argument("--terrain-height", type=float, default=1.5, help="terrain height range [m]")
+ap.add_argument("--terrain-centre", default="13.2,9.2", help="terrain patch centre x,y [m]")
+ap.add_argument("--terrain-texture", default="", help="albedo image tiled over the terrain (every 2 m)")
+ap.add_argument("--no-hills", action="store_true", help="drop the spec's long hills (the terrain gives the climbs)")
 ap.add_argument("--chase", action="store_true", help="render a chase-camera clip (RTX)")
 ap.add_argument("--chase-every", type=int, default=2, help="render every N-th frame")
 ap.add_argument("--chase-size", default="960,540")
@@ -65,7 +71,15 @@ def main() -> None:
             spec.bank_max_deg = args.bank_max
         spec.rollers = [(c, a * args.hill_scale, w) for c, a, w in spec.rollers]
         spec.hills = [(c, a * args.hill_scale, w) for c, a, w in spec.hills]
-        track = Track3D(spec)
+        if args.no_hills:
+            spec.hills = []
+        hf = None
+        if args.heightmap:
+            from unicorn_sim.worlds.track3d.terrain import Heightfield
+
+            cx, cy = (float(v) for v in args.terrain_centre.split(","))
+            hf = Heightfield(args.heightmap, size_m=args.terrain_size, height_m=args.terrain_height, centre=(cx, cy))
+        track = Track3D(spec, ground=hf)
         track.save(os.path.join(args.out, "track3d.json"))
         print("[track3d]", json.dumps(track.summary()), flush=True)
 
@@ -76,6 +90,11 @@ def main() -> None:
                                     dynamics="physx", suspension="real", ground_color=(0.20, 0.27, 0.13),
                                     lidar_ground="plane"), sim)
         spawn_track3d(track)
+        if hf is not None:
+            from unicorn_sim.worlds.track3d.spawn import spawn_terrain
+
+            spawn_terrain(*hf.carved_mesh(track), texture=os.path.abspath(args.terrain_texture) if args.terrain_texture
+                          else "")
 
         cam = None
         if args.chase:

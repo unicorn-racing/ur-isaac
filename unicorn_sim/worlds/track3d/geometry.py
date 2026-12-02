@@ -98,7 +98,10 @@ class Track3D:
     """The sampled track: centre line ``xy`` (N, 2), arc length ``s``, heading ``psi``, curvature ``kappa``, left
     normal ``nrm``, centre height ``h``, bank ``phi`` [rad] (> 0: left turn, right edge up)."""
 
-    def __init__(self, spec: Track3DSpec | None = None):
+    def __init__(self, spec: Track3DSpec | None = None, ground=None, ground_smooth_m: float = 4.0):
+        """``ground``: optional ``fn(x, y) -> z`` (arrays) of a terrain under the track; the centre line then follows
+        it, low-passed along the track over ``ground_smooth_m`` (so the road is smoother than the land), and the
+        rollers and hills of the spec are added on top."""
         self.spec = spec = spec or Track3DSpec()
         xy = _resample_closed(_periodic_spline(np.array(spec.points), 60), spec.ds)
         # the resampling is piecewise linear: smooth (1 m window, twice) so the curvature, and with it the bank, is
@@ -131,6 +134,14 @@ class Track3D:
             dc = (self.s - c * L + L / 2) % L - L / 2
             h += np.where(np.abs(dc) < length / 2, a * 0.5 * (1 + np.cos(2 * np.pi * dc / length)), 0.0)
         self.h = h * ramp
+        self.h_ground = np.zeros(n)
+        if ground is not None:
+            g = np.asarray(ground(xy[:, 0], xy[:, 1]), float)
+            k = max(1, int(round(ground_smooth_m / spec.ds)))
+            for _ in range(3):
+                g = _circ_smooth(g, k)
+            self.h_ground = g
+            self.h = self.h + g
         ks = _circ_smooth(self.kappa, max(1, int(round(spec.bank_smooth_m / spec.ds))))
         # soft saturation (no corner at bank_max), smoothed again so the lifted edge rises and falls gently
         phi = np.radians(spec.bank_max_deg) * np.tanh(ks / spec.bank_kappa_full)
@@ -201,6 +212,7 @@ class Track3D:
         return {"length_m": round(self.length, 2), "width_m": self.spec.width,
                 "min_radius_m": round(float(1.0 / np.max(np.abs(self.kappa))), 2),
                 "max_height_m": round(float(self.h.max() + self.spec.base), 3),
+                "min_height_m": round(float(self.h.min() + self.spec.base), 3),
                 "max_grade_deg": round(float(np.abs(g).max()), 1),
                 "max_bank_deg": round(float(np.degrees(np.abs(self.phi)).max()), 1),
                 "extent_xy_m": [round(float(v), 2) for v in (*self.xy.min(0), *self.xy.max(0))]}
