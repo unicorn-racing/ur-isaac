@@ -1,6 +1,6 @@
 """Spawn a static duct track (``layout.DuctLayout``) into the running Isaac stage.
 
-    /World/Duct/visual/<run>        Mesh: the fabric tube (UsdPreviewSurface, yellow fabric + weave normal/roughness maps)
+    /World/Duct/visual/<run>        Mesh: the fabric tube (UsdPreviewSurface, yellow or grey fabric (``look``) + weave normal/roughness maps)
     /World/Duct/visual/<run>_ribs   Mesh: dark hoop bands every 0.1 m
     /World/Duct/collision/<run>/cNNNN  static Capsule colliders on the duct axis (z = D/2), radius D/2
 
@@ -24,16 +24,28 @@ DUCT_PRIM = "/World/Duct"
 TEX = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures")
 CLOTH_COLOUR = (0.78, 0.60, 0.05)
 RIB_COLOUR = (0.03, 0.03, 0.03)
+LOOKS = {
+    # duct_sim's yellow fabric with black hoops (default, as before)
+    "yellow": {"cloth": CLOTH_COLOUR, "rib": RIB_COLOUR},
+    # the hall's real ducts (2026-11-24): grey flexible duct, dark hoops. Linear albedo from video frames 548 and 700 of
+    # the 2026-11-23 hall capture: duct median / floor median in the same frame x the hall v2 floor albedo
+    # (textures.json floor_laminate, lin 0.27/0.15/0.065) -> lin (0.109, 0.110, 0.089) and (0.102, 0.108, 0.111), mean used;
+    # the hoops/grooves (10th percentile luminance of the duct pixels) are 0.12-0.20 of the median -> dark grey 0.02
+    "grey": {"cloth": (0.106, 0.109, 0.100), "rib": (0.02, 0.02, 0.02)},
+    # aluminium-foil flex duct (lab room I104, 2026-11-28): silver sleeve, darker corrugation rings every 3 cm, metallic
+    "alu": {"cloth": (0.80, 0.80, 0.82), "rib": (0.52, 0.52, 0.55), "metallic": 0.35, "roughness": 0.35, "weave": False,
+            "rib_period": 0.03},
+}
 
 
-def _material(stage, path: str, colour, roughness: float, ior: float, weave: bool):
+def _material(stage, path: str, colour, roughness: float, ior: float, weave: bool, metallic: float = 0.0):
     from pxr import Gf, Sdf, UsdShade
 
     mat = UsdShade.Material.Define(stage, path)
     sh = UsdShade.Shader.Define(stage, path + "/surface")
     sh.CreateIdAttr("UsdPreviewSurface")
     sh.CreateInput("diffuseColor", Sdf.ValueTypeNames.Color3f).Set(Gf.Vec3f(*colour))
-    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(0.0)
+    sh.CreateInput("metallic", Sdf.ValueTypeNames.Float).Set(float(metallic))
     sh.CreateInput("ior", Sdf.ValueTypeNames.Float).Set(float(ior))
     rough = sh.CreateInput("roughness", Sdf.ValueTypeNames.Float)
     rough.Set(float(roughness))
@@ -82,19 +94,27 @@ def _mesh(stage, path: str, verts: np.ndarray, tris: np.ndarray, colour, uv: np.
 
 
 def spawn_duct_track(layout: DuctLayout, prim_path: str = DUCT_PRIM, friction: tuple[float, float] = (0.8, 0.7),
-                     collision: bool = True, ribs: bool = True) -> dict:
+                     collision: bool = True, ribs: bool = True, look: str = "yellow") -> dict:
     """Author the duct track (in the hall frame F) on the current stage. Call after ``RacingSim(...)``, before
-    ``sim.reset()``. Returns counts for the run summary."""
+    ``sim.reset()``. ``look``: a key of :data:`LOOKS` (colours only; geometry, weave maps and colliders are the same).
+    Returns counts for the run summary."""
     import isaaclab.sim as sim_utils
     from pxr import Gf, UsdGeom, UsdPhysics, UsdShade
 
     stage = sim_utils.get_current_stage()
     UsdGeom.Xform.Define(stage, prim_path)
     UsdGeom.Xform.Define(stage, prim_path + "/visual")
-    cloth = _material(stage, prim_path + "/Looks/fabric", CLOTH_COLOUR, 1.0, 1.02, weave=True)
-    rib = _material(stage, prim_path + "/Looks/hoop", RIB_COLOUR, 0.55, 1.45, weave=False)
+    look = layout.track.get("duct", {}).get("look", look)     # the track's own look (track.json duct.look) wins
+    if look not in LOOKS:
+        raise ValueError(f"duct look {look!r}: use one of {sorted(LOOKS)}")
+    L = LOOKS[look]
+    cloth_c, rib_c = L["cloth"], L["rib"]
+    mt = L.get("metallic", 0.0)
+    cloth = _material(stage, prim_path + "/Looks/fabric", cloth_c, L.get("roughness", 1.0), 1.02, weave=L.get("weave", True), metallic=mt)
+    rib = _material(stage, prim_path + "/Looks/hoop", rib_c, 0.55 if not mt else 0.45, 1.45, weave=False, metallic=mt)
+    rib_period = L.get("rib_period", 0.1)
     D = layout.diameter
-    info = {"duct_prim": prim_path, "diameter": D, "runs": {}}
+    info = {"duct_prim": prim_path, "diameter": D, "look": look, "runs": {}}
     n_caps = 0
     if collision:
         UsdGeom.Xform.Define(stage, prim_path + "/collision")
@@ -105,12 +125,12 @@ def spawn_duct_track(layout: DuctLayout, prim_path: str = DUCT_PRIM, friction: t
         name = "".join(ch if ch.isalnum() else "_" for ch in run.get("name", f"run{k}"))
         closed = bool(run.get("closed", False))
         v, t, uv = tube_mesh(run["points"], closed, D, spacing=0.05)
-        m = _mesh(stage, f"{prim_path}/visual/{name}", v, t, CLOTH_COLOUR, uv)
+        m = _mesh(stage, f"{prim_path}/visual/{name}", v, t, cloth_c, uv)
         UsdShade.MaterialBindingAPI.Apply(m.GetPrim()).Bind(cloth)
         nr = 0
         if ribs:
-            rv, rt = rib_mesh(run["points"], closed, D, period=0.1)
-            rm = _mesh(stage, f"{prim_path}/visual/{name}_ribs", rv, rt, RIB_COLOUR)
+            rv, rt = rib_mesh(run["points"], closed, D, period=rib_period)
+            rm = _mesh(stage, f"{prim_path}/visual/{name}_ribs", rv, rt, rib_c)
             UsdShade.MaterialBindingAPI.Apply(rm.GetPrim()).Bind(rib)
             nr = len(rt)
         caps = []

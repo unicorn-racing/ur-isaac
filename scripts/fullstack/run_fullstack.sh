@@ -17,6 +17,9 @@
 #   RACESTACK   built racestack checkout, a real folder named unicorn-rs with a real ../unicorn-racing-stack next to it
 #               (or racestack: in ~/.config/racing-sim/config.yaml, else ../unicorn-rs next to this sim checkout)
 #   STACK_IMAGE the stack's Docker image (default unicorn-rust:jazzy, as racestack's README builds it)
+#   SLAM_BUILD  slam_node build folder from scripts/fullstack/build_slam_node.sh (its prefix/ replaces racestack's
+#               target/slam-ros/prefix for mapping and race; default: racestack's own build)
+#   MAP_IMU=1   map: keep the IMU topic of slam_real_car_sim.yaml (default "": the 2026-11-16 build never starts mapping with it)
 # Sim outputs: trace.csv (20 Hz, truth in F), sim_summary.json, sim.log. Stack outputs per phase (see below).
 set -euo pipefail
 PHASE=${1:?phase: check|map|race}
@@ -46,8 +49,15 @@ CPUSET=""; [ -n "${STACK_CPUS:-}" ] && CPUSET="--cpuset-cpus=$STACK_CPUS"
 DOCK=(docker run --rm --init --network host --ipc host --user "$(id -u):$(id -g)" $CPUSET -e HOME=/tmp
       -e RMW_IMPLEMENTATION=rmw_cyclonedds_cpp -e ROS_DOMAIN_ID="$DOMAIN" -e ROS_LOG_DIR=/tmp/roslog
       -v "$RACESTACK:/work/unicorn-rs:ro" -v "$HERE:/hm:ro" -v "$OUT:/out" -w /work/unicorn-rs)
+SLAMPFX=/work/unicorn-rs/target/slam-ros/prefix
+if [ -n "${SLAM_BUILD:-}" ]; then      # its prefix links slam_node as /slambuild/release/slam_node (CARGO_TARGET_DIR at build)
+  SLAM_BUILD=$(realpath "$SLAM_BUILD")
+  [ -x "$SLAM_BUILD/release/slam_node" ] && [ -d "$SLAM_BUILD/prefix" ] || { echo "SLAM_BUILD has no release/slam_node + prefix/ (got '$SLAM_BUILD')"; exit 2; }
+  DOCK+=(-v "$SLAM_BUILD:/slambuild:ro"); SLAMPFX=/slambuild/prefix
+  echo "[run] slam_node from $SLAM_BUILD ($(sha256sum "$SLAM_BUILD/release/slam_node" | cut -c1-12))"
+fi
 ENVSH='source /opt/ros/jazzy/setup.bash; source ros/.msgs/install/setup.bash;
-export AMENT_PREFIX_PATH=${OVL:+$OVL:}/work/unicorn-rs/target/slam-ros/prefix:/work/unicorn-rs/ros/.install:$AMENT_PREFIX_PATH'
+export AMENT_PREFIX_PATH=${OVL:+$OVL:}'"$SLAMPFX"':/work/unicorn-rs/ros/.install:$AMENT_PREFIX_PATH'
 PIDS=()
 cleanup() {
   for c in $(docker ps -q --filter "name=$TAG"); do docker rm -f "$c" >/dev/null 2>&1 || true; done
@@ -98,12 +108,14 @@ map)
   LAPS=${ARG3:-2}
   mkdir -p "$OUT/slam"
   # slam_node mapping parameters: the stack's real-car-in-sim config (ros/config/slam_real_car_sim.yaml) in mapping mode
-  "$TOOLPY" -I - "$RACESTACK/ros/config/slam_real_car_sim.yaml" "$OUT/slam_mapping.yaml" "/out/slam/$MAP" <<'EOF'
+  "$TOOLPY" -I - "$RACESTACK/ros/config/slam_real_car_sim.yaml" "$OUT/slam_mapping.yaml" "/out/slam/$MAP" "${MAP_IMU:-0}" <<'EOF'
 import sys, yaml
 y = yaml.safe_load(open(sys.argv[1]))
 p = y["slam_node"]["ros__parameters"]
-p.update(mode="mapping", map_output=sys.argv[3], scan_topic="/scan", floor_mask=True, publish_to_tf=False, imu_topic="",
+p.update(mode="mapping", map_output=sys.argv[3], scan_topic="/scan", floor_mask=True, publish_to_tf=False,
          odom_out_topic="/slam/odom", map_publish_period_s=10.0)
+if sys.argv[4] != "1":
+    p["imu_topic"] = ""
 yaml.safe_dump(y, open(sys.argv[2], "w"), sort_keys=False)
 EOF
   start_sim 3000 --no-map-publish --scan-topic /scan
@@ -130,7 +142,7 @@ race)
   WPMOUNT=(-v "$OVERLAY/share/stack_master/maps/$MAP/global_waypoints.json:/work/unicorn-racing-stack/stack_master/maps/f/global_waypoints.json:ro")
   "${DOCK[@]}" --name "$TAG-stack" -v "$OVERLAY:/overlay:ro" "${WPMOUNT[@]}" -e OVL=/overlay "$STACK_IMAGE" bash -c "$ENVSH;
       python3 /hm/scripts/fullstack/record_odom.py --out /out/odom_est_truth.csv --seconds $((DUR + STARTUP + 5)) &
-      python3 /hm/scripts/fullstack/init_pose.py --pose 0,0,0 --check-topic /car_state/odom --tol ${INIT_TOL:-1.0} --timeout $((STARTUP + 40)) \
+      python3 /hm/scripts/fullstack/init_pose.py --pose ${INIT_POSE:-0,0,0} --check-topic /car_state/odom --tol ${INIT_TOL:-1.0} --timeout $((STARTUP + 40)) \
           --log /out/init_pose.json > /out/init_pose.log 2>&1 &
       exec python3 ros/run_scenario.py --launch 'unicorn_slam_nodes race_sim_slam.launch.xml' --duration $DUR --startup $STARTUP \
         --out /out/scenario.json --log /out/launch.log --map $MAP --args map:=$MAP sim_backend:=isaac use_zoo_driver:=false \

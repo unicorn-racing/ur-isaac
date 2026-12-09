@@ -42,6 +42,7 @@ def main() -> None:
     ap.add_argument("--run", default="d_race3")
     ap.add_argument("--lap", default="lap 4")
     ap.add_argument("--track", default="hall_oval_v1")
+    ap.add_argument("--map", default="hall_oval_slam", help="the stack map name (a_map/slam/<map>.yaml, c_map/<map>/)")
     ap.add_argument("--speedup", type=float, default=2.5)
     ap.add_argument("--fps", type=float, default=10.0)
     a = ap.parse_args()
@@ -96,7 +97,7 @@ def main() -> None:
     print("[viz] alignment", align, flush=True)
 
     # ---- static layers in the SLAM frame
-    my = yaml.safe_load(open(os.path.join(a.results, "a_map", "slam", "hall_oval_slam.yaml")))
+    my = yaml.safe_load(open(os.path.join(a.results, "a_map", "slam", f"{a.map}.yaml")))
     img = np.asarray(Image.open(os.path.join(a.results, "a_map", "slam", my["image"])))
     res = float(my["resolution"])
     ox, oy = my["origin"][:2]
@@ -113,7 +114,7 @@ def main() -> None:
         t_ = np.gradient(p, axis=0)
         nrm = np.c_[-t_[:, 1], t_[:, 0]] / np.linalg.norm(t_, axis=1, keepdims=True)
         rings.append([(q - tf) @ Rf for q in (p + 0.2 * nrm, p - 0.2 * nrm)])
-    wp = json.load(open(os.path.join(a.results, "c_map", "hall_oval_slam", "global_waypoints.json")))["global_traj_wpnts_iqp"]["wpnts"]
+    wp = json.load(open(os.path.join(a.results, "c_map", a.map, "global_waypoints.json")))["global_traj_wpnts_iqp"]["wpnts"]
     rl = np.array([[w["x_m"], w["y_m"]] for w in wp])
     rl = np.vstack([rl, rl[:1]])
 

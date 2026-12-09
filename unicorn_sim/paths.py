@@ -117,7 +117,10 @@ def car_dir() -> str:
 
 
 def car_usd(name: str = "UNICORN_5") -> str:
-    """``UNICORN_5`` (SRC_dw chassis + sensor visuals) or ``SRC_simple`` (the light slider chassis, no sensor visuals)."""
+    """``UNICORN_5`` (SRC_dw chassis + sensor visuals), ``SRC_simple`` (the light slider chassis, no sensor visuals) or
+    ``carbon`` (the carbon-plate car, ``vehicles/UNICORN_carbon.py``)."""
+    if name == "carbon":
+        return os.path.join(car_dir(), "chassis", "carbon", "carbon.usda")
     if name == "SRC_simple":
         return os.path.join(car_dir(), "chassis", "SRX", "SRC_simple.usd")
     return os.path.join(car_dir(), "vehicles", "UNICORN", f"{name}.usd")

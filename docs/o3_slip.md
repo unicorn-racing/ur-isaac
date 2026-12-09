@@ -76,3 +76,23 @@ air (jumps, kerbs, a car on its side, wall hits that lift it) still gets tire fo
 
 The command map is right (without it the car is 8.7 % slower than the real one at the same command and takes another line);
 the servo dead time and the slip fixes together bring the lap within 1.5 % and the path within 8 cm of the real car's.
+
+## 4. Default `diff` changed to `offset` (2026-11-24)
+
+`tire_options["diff"]` now defaults to `"offset"` (was `"slip"`, the bug of section 1). Only `tire_model="pacejka"` without
+an explicit `diff` changes. Checked (lab results `2026-11-24-asym-track/o3_default/`):
+
+- `--o3 F` (gives `diff=offset` itself) and RacingSim without `tire_model`: `ros2_sim.py` 10 s traces (hall_oval_v1, follower
+  2 m/s, sim time, seed 1) bit-identical before/after (sha256 `e292e163…` and `9e84779b…`); `--tire-model pacejka` with the
+  defaults changes (`f5ce5d54…` -> `5b4c6d96…`).
+- Harness (`run_validate.py --backend physx_tires --suspension real`, GPU, 256 cars, w2 + h1115), O3 defaults before -> after:
+
+| | w2 grip pos 1 s / 2 s [m] | w2 slip pos 1 s / 2 s [m] | h1115 grip pos 1 / 2 s | h1115 slip pos 1 / 2 s | h1115 slip yaw-rate RMSE 1 / 2 s [rad/s] |
+|---|---|---|---|---|---|
+| `diff=slip` (before) | 0.166 / 0.527 | 0.486 / 1.600 | 0.227 / 0.605 | 0.926 / 2.161 | 1.85 / 2.22 |
+| `diff=offset` (now) | 0.161 / 0.483 | 0.420 / 1.460 | 0.219 / 0.563 | 0.792 / 1.896 | 2.64 / 4.71 |
+
+  Grip gets better everywhere (position, heading, velocities), slip position and velocities get better, but in slip windows
+  the heading and yaw-rate errors at 1-2 s get worse (w2 slip heading at 2 s 93 -> 125 deg, h1115 slip yaw-rate RMSE at 2 s +112 %): with
+  the per-wheel contact loads still on (`fz_source="contact"`, cause 2 of section 1), the bounded split no longer drags the
+  car and it spins up further. Use variant F (or `diff=offset,fz_split=axle`) for slip; the bare default is not a slip model.

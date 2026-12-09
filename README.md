@@ -121,12 +121,13 @@ sim/
 │   ├── wheel_control.py       # Ackermann wheel split
 │   ├── worlds/map_track.py    # map (png + yaml) → wall mesh, floor tiles
 │   ├── params/                # vehicle values fitted to the real car (vehicle_params*.yaml, results of sim2real/sysid)
-│   ├── worlds/hall/           # puts the hall twin into the scene (--world hall_v2)
+│   ├── worlds/hall/           # puts a room twin into the scene (--world hall_v2, room_i104)
 │   ├── worlds/duct/           # static duct tracks: layout format, meshes, colliders, maps (--track)
 │   ├── ros2.py                # publishes topics through the ROS 2 inside Isaac
 │   ├── demo.py, preview.py    # built-in pure pursuit, recording (GIF, bag), top view
 │   └── paths.py               # asset and stack locations (environment variables or ~/.config/racing-sim/config.yaml)
 ├── scripts/ros2_sim.py        # the simulator itself (ROS 2 interface)
+├── scripts/check_world.py     # drive the car in a world USD + 2D scan vs the real map (render_world.py: RTX pictures)
 ├── scripts/fullstack/         # scripts that attach the full stack
 ├── scripts/duct/              # builds ellipse track layouts
 └── config/stack/              # controller and state machine values for the car, passed to the stack
