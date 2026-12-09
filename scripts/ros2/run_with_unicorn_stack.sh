@@ -16,13 +16,13 @@
 #             diagnostics in launch.log)
 #   DOMAIN    ROS_DOMAIN_ID                          (default 71)
 #   PY        python of the Isaac environment        (default: python of the active conda env)
-#   RACESTACK    built racestack (unicorn-rs) checkout (or racestack: in ~/.config/racing-sim/config.yaml)
+#   RACESTACK    built racestack (unicorn-rs) checkout (or racestack: in ~/.config/ur-isaac/config.yaml)
 #   STACK_MAPS  stack_master folder with maps/<map>/ and config/SIM/sim.yaml (default \$RACESTACK/../unicorn-racing-stack/stack_master)
 set -euo pipefail
 MAP=${1:-f}
 DUR=${2:-60}
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
-RACESTACK=${RACESTACK:-${UNICORN_RS:-$(python -c "from unicorn_sim import paths; print(paths.racestack())" 2>/dev/null || true)}}
+RACESTACK=${RACESTACK:-${UNICORN_RS:-$(python -c "from ur_isaac import paths; print(paths.racestack())" 2>/dev/null || true)}}
 [ -n "$RACESTACK" ] && [ -d "$RACESTACK/ros" ] || { echo "RACESTACK must point at a built racestack (unicorn-rs) checkout (got '$RACESTACK')"; exit 2; }
 RACESTACK=$(realpath "$RACESTACK")
 PY=${PY:-$(command -v python)}

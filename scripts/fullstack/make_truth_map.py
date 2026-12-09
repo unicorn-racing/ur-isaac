@@ -16,8 +16,8 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-from unicorn_sim.worlds.duct.geometry import rasterize, write_map  # noqa: E402
-from unicorn_sim.worlds.duct.layout import load_layout  # noqa: E402
+from ur_isaac.worlds.duct.geometry import rasterize, write_map  # noqa: E402
+from ur_isaac.worlds.duct.layout import load_layout  # noqa: E402
 
 
 def to_start_frame(lay, pts):

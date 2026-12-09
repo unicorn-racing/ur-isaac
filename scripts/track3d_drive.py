@@ -1,4 +1,4 @@
-"""Drive the car slowly round a 3D track (hills, banked turns; ``unicorn_sim.worlds.track3d``) on ground truth.
+"""Drive the car slowly round a 3D track (hills, banked turns; ``ur_isaac.worlds.track3d``) on ground truth.
 
 The car (PhysX wheels on the track's triangle-mesh collider, no tire model: the O3 tire model assumes a flat floor)
 follows the centre line by pure pursuit on its ground-truth (x, y, yaw) at a constant speed. Logged at 30 Hz: pose
@@ -60,10 +60,10 @@ def main() -> None:
         import numpy as np
         import torch
 
-        from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-        from unicorn_sim.vehicles import UNICORN_5 as car
-        from unicorn_sim.worlds.track3d.geometry import Track3D, Track3DSpec
-        from unicorn_sim.worlds.track3d.spawn import spawn_track3d
+        from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+        from ur_isaac.vehicles import UNICORN_5 as car
+        from ur_isaac.worlds.track3d.geometry import Track3D, Track3DSpec
+        from ur_isaac.worlds.track3d.spawn import spawn_track3d
 
         os.makedirs(args.out, exist_ok=True)
         spec = Track3DSpec()
@@ -75,7 +75,7 @@ def main() -> None:
             spec.hills = []
         hf = None
         if args.heightmap:
-            from unicorn_sim.worlds.track3d.terrain import Heightfield
+            from ur_isaac.worlds.track3d.terrain import Heightfield
 
             cx, cy = (float(v) for v in args.terrain_centre.split(","))
             hf = Heightfield(args.heightmap, size_m=args.terrain_size, height_m=args.terrain_height, centre=(cx, cy))
@@ -91,7 +91,7 @@ def main() -> None:
                                     lidar_ground="plane"), sim)
         spawn_track3d(track)
         if hf is not None:
-            from unicorn_sim.worlds.track3d.spawn import spawn_terrain
+            from ur_isaac.worlds.track3d.spawn import spawn_terrain
 
             spawn_terrain(*hf.carved_mesh(track), texture=os.path.abspath(args.terrain_texture) if args.terrain_texture
                           else "")

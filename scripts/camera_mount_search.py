@@ -50,12 +50,12 @@ def main() -> None:
         from isaaclab.sensors import Camera
         from PIL import Image, ImageDraw
 
-        from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-        from unicorn_sim.vehicles import UNICORN_5 as car
-        from unicorn_sim.worlds.duct.layout import load_layout
-        from unicorn_sim.worlds.duct.spawn import spawn_duct_track
-        from unicorn_sim.worlds.hall.hall_world import set_exposure, spawn_hall
-        from unicorn_sim.worlds.hall.ros2_options import HALL_PRIM, WORLD_EXPOSURE, WORLDS
+        from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+        from ur_isaac.vehicles import UNICORN_5 as car
+        from ur_isaac.worlds.duct.layout import load_layout
+        from ur_isaac.worlds.duct.spawn import spawn_duct_track
+        from ur_isaac.worlds.hall.hall_world import set_exposure, spawn_hall
+        from ur_isaac.worlds.hall.ros2_options import HALL_PRIM, WORLD_EXPOSURE, WORLDS
 
         lay = load_layout(args.track)
         start = tuple(float(v) for v in args.start.split(",")) if args.start else tuple(lay.start_pose())

@@ -15,14 +15,14 @@
 - 스택은 따로 돈다(예: Docker, `--network host --ipc host`). 두 쪽의 DDS 구현(`RMW_IMPLEMENTATION`)과
   `ROS_DOMAIN_ID`만 같으면 된다. 기본값은 스택이 쓰는 `rmw_cyclonedds_cpp`다.
 - 스크립트는 시작할 때 `LD_LIBRARY_PATH`에 ROS 라이브러리가 없으면 환경 변수를 넣고 자기 자신을 한 번
-  다시 실행한다(`unicorn_sim.ros2.ensure_ros_environment`). 감싸는 셸 스크립트가 필요 없다.
+  다시 실행한다(`ur_isaac.ros2.ensure_ros_environment`). 감싸는 셸 스크립트가 필요 없다.
 - Isaac Sim 5.1에서 이 일이 막혔던 이유(`docs/deferred_m7_ros2.md`)는 Python 버전이었다. 5.1은 Python 3.11,
   Jazzy는 3.12라서 `rclpy`를 불러올 수 없었다. 6.x는 Python 3.12라 문제가 없어졌다.
 
 ## 실행
 
 ```bash
-# 터미널 1: 시뮬레이터 (호스트, conda 환경 racing-sim)
+# 터미널 1: 시뮬레이터 (호스트, conda 환경 ur-isaac)
 cd ~/racing_ws/sim
 STACK=<racing stack checkout>/stack_master
 OMNI_KIT_ACCEPT_EULA=YES python scripts/ros2_sim.py \
@@ -593,7 +593,7 @@ v1과 v2를 번갈아 8번씩, 60초).** 차이를 잴 수 없다.
 
 ## 차체 IMU 잡음 (`--imu-noise cv7`, 2026-11-16)
 
-`ros2_sim.py --imu-noise cv7`(`RacingSimCfg.imu_noise="cv7"`, `unicorn_sim/sim/imu_noise.py`의 `REAL_IMU_CV7`)은 `/imu/data`(차체 IMU)에
+`ros2_sim.py --imu-noise cv7`(`RacingSimCfg.imu_noise="cv7"`, `ur_isaac/sim/imu_noise.py`의 `REAL_IMU_CV7`)은 `/imu/data`(차체 IMU)에
 실차 MicroStrain CV7의 잡음을 더한다. 기본값 `none`은 그 전과 비트 단위로 같다. `/livox/imu`에는 더하지 않는다. 2026-11-16부터 실차 센서처럼
 돌릴 때의 권장 줄에 들어 있다(`--scan-like-real v3 --imu-noise cv7`, 위 "실행"). 2D 라이다 프리셋(`--scan-like-real`)에는 넣지 않았다.
 

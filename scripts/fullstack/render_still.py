@@ -39,11 +39,11 @@ def main() -> None:
     from isaaclab_physx.physics import PhysxCfg
     from PIL import Image
 
-    from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-    from unicorn_sim.worlds.duct.layout import closed_polyline, load_layout, resample
-    from unicorn_sim.worlds.duct.spawn import DUCT_PRIM, spawn_duct_track
-    from unicorn_sim.worlds.hall.hall_world import spawn_hall
-    from unicorn_sim.worlds.hall.ros2_options import HALL_PRIM, WORLDS
+    from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+    from ur_isaac.worlds.duct.layout import closed_polyline, load_layout, resample
+    from ur_isaac.worlds.duct.spawn import DUCT_PRIM, spawn_duct_track
+    from ur_isaac.worlds.hall.hall_world import spawn_hall
+    from ur_isaac.worlds.hall.ros2_options import HALL_PRIM, WORLDS
 
     lay = load_layout(args.track)
     W, H = (int(v) for v in args.size.lower().split("x"))

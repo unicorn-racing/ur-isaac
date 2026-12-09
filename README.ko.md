@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<h1 align="center">sim-isaac · racing-sim</h1>
+<h1 align="center">UR-Isaac · ur-isaac</h1>
 
 <p align="center"><b>The UNICORN race car in Isaac Sim: real sensors, a car fitted to real driving, the lab hall as a digital twin</b></p>
 
@@ -31,7 +31,7 @@
 <td width="33%" valign="top">
 
 **🏁 One command**<br>
-<code>racing-sim demo</code>: hall twin, duct track and the fitted car, driving in a minute after install.
+<code>ur-isaac demo</code>: hall twin, duct track and the fitted car, driving in a minute after install.
 
 </td>
 <td width="33%" valign="top">
@@ -69,12 +69,12 @@ Mid-360(색)을 SLAM 지도 위에 그린 것.*
 코딩 에이전트(Claude Code, Codex, Gemini CLI 등)에 아래를 붙여 넣는다.
 
 ```text
-https://github.com/unicorn-racing/sim-isaac 을 받고 README.ko.md를 읽은 뒤, "설치와 실행 → 직접"을 따라 이 컴퓨터에 설치하라.
-`racing-sim check`와 `racing-sim demo`로 확인하라. sudo를 쓰기 전에는 먼저 물어보라.
+https://github.com/unicorn-racing/ur-isaac 을 받고 README.ko.md를 읽은 뒤, "설치와 실행 → 직접"을 따라 이 컴퓨터에 설치하라.
+`ur-isaac check`와 `ur-isaac demo`로 확인하라. sudo를 쓰기 전에는 먼저 물어보라.
 ```
 
 에이전트는 저장소를 받고, "직접"에 걸린 QUICKSTART를 따라 설치한 뒤 위의 두 명령을 돌린다.
-끝나면 `racing-sim check`의 결과와 데모 결과 폴더(`topview.gif`, `summary.json`)를 직접 본다.
+끝나면 `ur-isaac check`의 결과와 데모 결과 폴더(`topview.gif`, `summary.json`)를 직접 본다.
 
 ### 직접
 
@@ -82,22 +82,26 @@ https://github.com/unicorn-racing/sim-isaac 을 받고 README.ko.md를 읽은 �
 이미 설치했다면:
 
 ```bash
-conda activate racing-sim
-racing-sim check            # 환경 점검
-racing-sim demo             # 홀 + 덕트 타원 + O3 F 차, 내장 순수추종으로 60초 (스택 없이)
+conda activate ur-isaac
+ur-isaac check            # 환경 점검
+ur-isaac demo             # 홀 + 덕트 타원 + O3 F 차, 내장 순수추종으로 60초 (스택 없이)
 ```
 
-## 명령 `racing-sim`
+0.2 전에(`racing-sim`일 때) 설치했다면: 옛 conda 환경 `racing-sim`, 명령 `racing-sim`, `import unicorn_sim`, `RACING_SIM_ASSETS`,
+폴더 `~/.config/racing-sim`, `~/.local/share/racing-sim`은 한 릴리스 동안 그대로 된다. 받은 뒤 이 폴더에서 한 번
+`pip uninstall -y unicorn-sim && pip install -e .`를 한다(CHANGELOG 0.2.0).
+
+## 명령 `ur-isaac`
 
 | 명령 | 하는 일 |
 |---|---|
-| `racing-sim check [--sim]` | GPU·드라이버, VRAM(12 GB 미만이면 경고), Isaac Sim/Lab 버전, Isaac 안의 ROS 2, 에셋 체크섬, Docker, 디스크, CPU 부하. `--sim`은 시뮬레이터를 3초 띄워 본다 |
-| `racing-sim demo [--seconds 60] [--speed 2.0] [--track <배치>] [--record gif,bag] [--camera]` | 내장 순수추종이 트랙 중심선을 따라 달린다. 결과 폴더에 `topview.gif`, `topview.png`, `trace.csv`, `summary.json`, `demo.npz`, (`bag`이면) ROS 2 bag |
-| `racing-sim layout <배치.yaml> [--no-demo]` | 트랙 배치를 검사(닫힌 덕트, 차선 폭, 출발점, 홀 벽·물체와의 거리)하고 위에서 본 그림을 그린 뒤 그 트랙으로 데모를 돌린다 |
-| `racing-sim stack <check\|map\|race\|all> <결과 폴더>` | 레이싱 스택(racestack, Docker)을 시뮬레이터에 붙인다. `all`은 지도 만들기 → 레이스라인 → 자기 위치 추정으로 레이스까지 (`docs/fullstack_sim.md`) |
-| `racing-sim fetch-assets <릴리스 폴더>` | 에셋 묶음(`sim-assets-0.1.1-beta.tar.zst`)을 복사, 체크섬 확인, 풀기 |
+| `ur-isaac check [--sim]` | GPU·드라이버, VRAM(12 GB 미만이면 경고), Isaac Sim/Lab 버전, Isaac 안의 ROS 2, 에셋 체크섬, Docker, 디스크, CPU 부하. `--sim`은 시뮬레이터를 3초 띄워 본다 |
+| `ur-isaac demo [--seconds 60] [--speed 2.0] [--track <배치>] [--record gif,bag] [--camera]` | 내장 순수추종이 트랙 중심선을 따라 달린다. 결과 폴더에 `topview.gif`, `topview.png`, `trace.csv`, `summary.json`, `demo.npz`, (`bag`이면) ROS 2 bag |
+| `ur-isaac layout <배치.yaml> [--no-demo]` | 트랙 배치를 검사(닫힌 덕트, 차선 폭, 출발점, 홀 벽·물체와의 거리)하고 위에서 본 그림을 그린 뒤 그 트랙으로 데모를 돌린다 |
+| `ur-isaac stack <check\|map\|race\|all> <결과 폴더>` | 레이싱 스택(racestack, Docker)을 시뮬레이터에 붙인다. `all`은 지도 만들기 → 레이스라인 → 자기 위치 추정으로 레이스까지 (`docs/fullstack_sim.md`) |
+| `ur-isaac fetch-assets <릴리스 폴더>` | 에셋 묶음(`sim-assets-0.1.1-beta.tar.zst`)을 복사, 체크섬 확인, 풀기 |
 
-`--` 뒤에 쓴 인자는 시뮬레이터(`scripts/ros2_sim.py`)에 그대로 간다. 예: `racing-sim demo -- --viz kit`(창 띄우기).
+`--` 뒤에 쓴 인자는 시뮬레이터(`scripts/ros2_sim.py`)에 그대로 간다. 예: `ur-isaac demo -- --viz kit`(창 띄우기).
 
 ## 문서
 
@@ -106,15 +110,15 @@ racing-sim demo             # 홀 + 덕트 타원 + O3 F 차, 내장 순수추�
 - RViz 설정: `config/rviz/racing_sim.rviz`
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [FAQ.md](FAQ.md), [CHANGELOG.md](CHANGELOG.md), [NOTICE.md](NOTICE.md)(라이선스와 출처)
 - 깊은 내용(영어): `docs/ros2_bridge.md`(토픽, 센서 모델, 시각), `docs/fullstack_sim.md`(스택 전체), `docs/o3_tire_forces.md`,
-  `docs/o3_slip.md`, `docs/o3_fast.md`(O3 차), `unicorn_sim/worlds/duct/README.md`(덕트 트랙)
+  `docs/o3_slip.md`, `docs/o3_fast.md`(O3 차), `ur_isaac/worlds/duct/README.md`(덕트 트랙)
 
 ## 구성
 
 ```
 sim/
 ├── install.sh                 # conda 환경 + Isaac Sim 6.2.0 + Isaac Lab v3.0.0 + 이 저장소
-├── unicorn_sim/
-│   ├── cli.py, check_env.py   # racing-sim 명령
+├── ur_isaac/
+│   ├── cli.py, check_env.py   # ur-isaac 명령
 │   ├── sim/                   # RacingSim (차, 센서, 트랙), O3 타이어·조향 모듈, IMU 잡음, 단일 트랙 모델
 │   ├── vehicles/              # 차 UNICORN_5 (SRC_dw 차대)와 UNICORN_light: 치수, 구동기, 센서 장착과 센서 만드는 함수
 │   ├── sensors/               # Mid-360 스캔 패턴 (Isaac Lab 레이 캐스터용)
@@ -125,7 +129,7 @@ sim/
 │   ├── worlds/duct/           # 정적 덕트 트랙: 배치 형식, 메시, 충돌체, 지도 (--track)
 │   ├── ros2.py                # Isaac 안의 ROS 2로 토픽 내보내기
 │   ├── demo.py, preview.py    # 내장 순수추종, 녹화(GIF, bag), 위에서 본 그림
-│   └── paths.py               # 에셋·스택 위치 (환경 변수 또는 ~/.config/racing-sim/config.yaml)
+│   └── paths.py               # 에셋·스택 위치 (환경 변수 또는 ~/.config/ur-isaac/config.yaml)
 ├── scripts/ros2_sim.py        # 시뮬레이터 본체 (ROS 2 인터페이스)
 ├── scripts/check_world.py     # 월드 USD에서 차 몰기 + 2D 스캔 대 실제 지도 (render_world.py: RTX 그림)
 ├── scripts/fullstack/         # 스택 전체를 붙이는 스크립트
@@ -139,7 +143,7 @@ sim/
 
 | 변수 | 뜻 | 기본 |
 |---|---|---|
-| `RACING_SIM_ASSETS` | 에셋 폴더 | `~/.config/racing-sim/config.yaml`의 `assets:`, 없으면 `~/.local/share/racing-sim/assets` |
-| `RACESTACK` | 빌드된 racestack 폴더 `unicorn-rs` (옆에 `unicorn-racing-stack`; `racing-sim stack`, TUTORIAL 2-2). realpath로 푼다 | config의 `racestack:`, 없으면 sim 옆의 `unicorn-rs` |
+| `UR_ISAAC_ASSETS` | 에셋 폴더 | `~/.config/ur-isaac/config.yaml`의 `assets:`, 없으면 `~/.local/share/ur-isaac/assets` |
+| `RACESTACK` | 빌드된 racestack 폴더 `unicorn-rs` (옆에 `unicorn-racing-stack`; `ur-isaac stack`, TUTORIAL 2-2). realpath로 푼다 | config의 `racestack:`, 없으면 sim 옆의 `unicorn-rs` |
 | `STACK_IMAGE` | 스택의 Docker 이미지 | config의 `stack_image:`, 없으면 `unicorn-rust:jazzy` |
-| `RACING_SIM_ENV` | `install.sh`가 만드는 conda 환경 이름 | `racing-sim` |
+| `UR_ISAAC_ENV` | `install.sh`가 만드는 conda 환경 이름 | `ur-isaac` |

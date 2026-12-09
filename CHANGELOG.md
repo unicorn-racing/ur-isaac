@@ -1,5 +1,23 @@
 # 바뀐 것
 
+## 0.2.0 (2026-12-09): 이름이 UR-Isaac으로
+
+시뮬레이터 이름이 UR-Isaac이 됐다(저장소 `unicorn-racing/ur-isaac`, 옛 `sim`, `sim-isaac`). 동작은 그대로다.
+
+| 무엇 | 옛 이름 (0.1.x) | 새 이름 | 옛 이름은 |
+|---|---|---|---|
+| Python 패키지 | `unicorn_sim` | `ur_isaac` | `import unicorn_sim...`이 경고를 내고 **같은 모듈 객체**를 준다(클래스·isinstance·전역 상태 공유) |
+| pip 배포 이름 | `unicorn-sim` | `ur-isaac` | 받은 뒤 한 번 `pip uninstall -y unicorn-sim && pip install -e .` |
+| 명령 | `racing-sim` | `ur-isaac` | `racing-sim`이 한 줄 안내를 찍고 같은 명령을 돈다 |
+| conda 환경 (install.sh 기본) | `racing-sim` | `ur-isaac` | 있는 환경의 이름은 바꾸지 않는다(그대로 써도 된다). `UR_ISAAC_ENV`, 없으면 `RACING_SIM_ENV`를 읽는다 |
+| 에셋 위치 환경 변수 | `RACING_SIM_ASSETS` | `UR_ISAAC_ASSETS` | 새 것이 없으면 옛 것을 읽는다 |
+| 설정 파일 | `~/.config/racing-sim/config.yaml` | `~/.config/ur-isaac/config.yaml` | 새 것이 없으면 옛 것을 읽고 옮기는 명령을 알려 준다(자동으로 옮기지 않음) |
+| 에셋 폴더 | `~/.local/share/racing-sim/assets` | `~/.local/share/ur-isaac/assets` | 같음. `fetch-assets`는 새 위치에 쓴다 |
+| 결과 폴더 기본 | `./racing-sim-runs/` | `./ur-isaac-runs/` | |
+
+옛 이름들은 이번 릴리스(0.2.x) 동안만 남기고 다음 릴리스에서 뺀다. 클래스·모듈 이름 `RacingSim`, `RacingSimCfg`, `sim/racing_sim.py`는
+그대로다. 아래의 옛 항목은 그때의 이름(`unicorn_sim`, `racing-sim`)으로 적혀 있다.
+
 ## 다음 버전 (작업 중, 2026-11-26 room-i104)
 
 - `unicorn_sim/worlds/race_props.py`(2026-11-30): 밖에서 움직이는 다른 차 `GhostCar`(상자·원기둥으로 만든 차 모양 + detection box,

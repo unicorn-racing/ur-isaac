@@ -37,8 +37,8 @@ def main() -> None:
     import numpy as np
     from isaaclab_physx.physics import PhysxCfg
     from PIL import Image
-    from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-    from unicorn_sim.worlds.hall.hall_world import spawn_hall
+    from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+    from ur_isaac.worlds.hall.hall_world import spawn_hall
 
     W, H = (int(v) for v in args.size.lower().split("x"))
     os.makedirs(args.out, exist_ok=True)
@@ -61,7 +61,7 @@ def main() -> None:
                                spawn=sim_utils.PinholeCameraCfg(focal_length=18.0, horizontal_aperture=20.955,
                                                                 clipping_range=(0.05, 200.0))))
         if args.exposure:
-            from unicorn_sim.worlds.hall.hall_world import set_exposure
+            from ur_isaac.worlds.hall.hall_world import set_exposure
 
             set_exposure(args.exposure)
         sim.reset()

@@ -3,20 +3,22 @@ requires = ["setuptools>=61.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "unicorn-sim"
-version = "0.1.1b0"
+name = "ur-isaac"
+version = "0.2.0"
 license = {text = "MIT"}
 description = "UNICORN 1:10 racing car in Isaac Sim 6.2 / Isaac Lab 3.0: hall twin, duct tracks, O3 car, ROS 2 bridge"
 requires-python = ">=3.12,<3.13"
 # Isaac Sim 6.2.0 and Isaac Lab 3.0.0 are installed by install.sh (this repo), not by pip dependencies.
-# The car and hall USDs are in the asset archive (repo sim-assets, racing-sim fetch-assets).
+# The car and hall USDs are in the asset archive (repo sim-assets, ur-isaac fetch-assets).
 dependencies = ["numpy>=1.26", "pyyaml", "scipy", "matplotlib", "pillow", "pandas", "rosbags>=0.10"]
 
 [project.scripts]
-racing-sim = "unicorn_sim.cli:main"
+ur-isaac = "ur_isaac.cli:main"
+# old name of the command (0.1.x), kept for one release: prints a note, then the same main
+racing-sim = "ur_isaac.cli:main_legacy"
 
 [tool.setuptools.packages.find]
-include = ["unicorn_sim*"]
+include = ["ur_isaac*", "unicorn_sim"]
 
 [tool.setuptools.package-data]
-unicorn_sim = ["params/*.yaml", "worlds/duct/layouts/*", "worlds/duct/textures/*.png", "worlds/duct/README.md"]
+ur_isaac = ["params/*.yaml", "worlds/duct/layouts/*", "worlds/duct/textures/*.png", "worlds/duct/README.md"]

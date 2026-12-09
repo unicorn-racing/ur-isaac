@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 
 from isaaclab.app import add_launcher_args, launch_simulation  # noqa: E402
 
-from unicorn_sim.worlds.hall.ros2_options import WORLD_EXPOSURE, WORLDS  # noqa: E402
+from ur_isaac.worlds.hall.ros2_options import WORLD_EXPOSURE, WORLDS  # noqa: E402
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 parser.add_argument("--world", default="room_i104", choices=list(WORLDS))
@@ -29,15 +29,15 @@ parser.add_argument("--usd", default="", help="another world USD (default: the -
 parser.add_argument("--start", default="", help="x,y,yaw of the car (default per world)")
 parser.add_argument("--drive", default="", help="speed,steer,seconds[;...] repeated; empty = the car stands")
 parser.add_argument("--path", default="", help="closed loop x,y;x,y;... (smoothed) the car follows by pure pursuit "
-                    "(unicorn_sim.demo.AutoDrive); 'ducts' = the I104 duct track of 2026-11-26 (room_i104)")
+                    "(ur_isaac.demo.AutoDrive); 'ducts' = the I104 duct track of 2026-11-26 (room_i104)")
 parser.add_argument("--speed", type=float, default=1.5, help="--path: speed [m/s]")
 parser.add_argument("--people", default="", help="avatar USD (sim-assets tools/people/build_avatar.py): put the world's "
-                    "default people in (PEOPLE: walkers on routes, standing ones), unicorn_sim.worlds.people")
+                    "default people in (PEOPLE: walkers on routes, standing ones), ur_isaac.worlds.people")
 parser.add_argument("--isaac-people", action="store_true", help="also NVIDIA's own people (Isaac 6.2 library) on the "
                     "world's ISAAC_PEOPLE routes, with NVIDIA's motion-capture walk (MocapPerson)")
 parser.add_argument("--procedural", action="store_true", help="--people: our own procedural gait instead of NVIDIA's "
                     "motion-capture clips")
-parser.add_argument("--track", default="", help="duct track layout (unicorn_sim/worlds/duct/layouts/<name>.yaml): its ducts "
+parser.add_argument("--track", default="", help="duct track layout (ur_isaac/worlds/duct/layouts/<name>.yaml): its ducts "
                     "are built in the world; with --path track the car follows the layout's centre line")
 parser.add_argument("--seconds", type=float, default=0.0)
 parser.add_argument("--snap", default="", help="also save frames of the viewport camera (eye/target) every 0.2 s into this "
@@ -72,8 +72,8 @@ DEFAULTS = {"room_i104": {"start": "3.0,-15.5,0", "eye": "8.0,-17.0,3.0", "targe
 def main() -> None:
     import isaaclab.sim as sim_utils
 
-    from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-    from unicorn_sim.worlds.hall.hall_world import set_exposure, spawn_hall
+    from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+    from ur_isaac.worlds.hall.hall_world import set_exposure, spawn_hall
 
     d = DEFAULTS.get(args.world, {"start": "0,0,0", "eye": "-5,-5,4", "target": "0,0,0"})
     vec = lambda s: tuple(float(v) for v in s.split(","))  # noqa: E731
@@ -83,10 +83,10 @@ def main() -> None:
     if args.path:
         import numpy as np
 
-        from unicorn_sim.demo import AutoDrive
+        from ur_isaac.demo import AutoDrive
 
         if args.path == "track":
-            from unicorn_sim.worlds.duct.layout import load_layout
+            from ur_isaac.worlds.duct.layout import load_layout
             P = np.asarray(load_layout(args.track).centerline_hall())[::6]
         else:
             P = np.array([vec(q) for q in PATHS.get(args.path, args.path).split(";") if q.strip()])
@@ -108,8 +108,8 @@ def main() -> None:
         targets = ("/World/Hall/visual",) + (("/World/Duct/visual",) if args.track else ())
         rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan",), raycast_extra_targets=targets), sim)
         if args.track:
-            from unicorn_sim.worlds.duct.layout import load_layout
-            from unicorn_sim.worlds.duct.spawn import spawn_duct_track
+            from ur_isaac.worlds.duct.layout import load_layout
+            from ur_isaac.worlds.duct.spawn import spawn_duct_track
             print("[view_world] ducts", spawn_duct_track(load_layout(args.track)).get("capsules"), "capsules", flush=True)
         spawn_hall(usd, prim_path="/World/Hall", disable_ground=False)
         floor = sim_utils.get_current_stage().GetPrimAtPath("/World/Hall/collision/floor_col")
@@ -117,7 +117,7 @@ def main() -> None:
             floor.SetActive(False)
         set_exposure(args.exposure if args.exposure is not None else WORLD_EXPOSURE.get(args.world, 0.0))
         people = []
-        from unicorn_sim.worlds.people import LIB, MocapPerson, Pedestrian
+        from ur_isaac.worlds.people import LIB, MocapPerson, Pedestrian
 
         if args.people:
             for nm, route, sp, hd in PEOPLE.get(args.world, []):

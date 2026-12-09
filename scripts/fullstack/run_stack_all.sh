@@ -2,7 +2,7 @@
 # The whole racestack pipeline on the sim car, as on the real car (docs/fullstack_sim.md): mapping run -> map clean-up
 # -> raceline (the stack's own planner) -> overlay -> race on the stack's own localization -> lap table and figures.
 #
-#   RACESTACK=<built racestack checkout> scripts/fullstack/run_stack_all.sh <out_dir> [race seconds]    (= racing-sim stack all)
+#   RACESTACK=<built racestack checkout> scripts/fullstack/run_stack_all.sh <out_dir> [race seconds]    (= ur-isaac stack all)
 #
 # Needs: Docker image $STACK_IMAGE (default unicorn-rust:jazzy), a built racestack (target/release/unicorn-globalplan, ros/.install,
 # target/slam-ros/prefix; TUTORIAL 2-2), one free GPU slot. About 8 min.
@@ -14,7 +14,7 @@ OUT=$(realpath -m "${1:?out dir}")
 RACE_S=${2:-130}
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
 PY=${PY:-$(command -v python)}
-RACESTACK=${RACESTACK:-${UNICORN_RS:-$("$PY" -c "from unicorn_sim import paths; print(paths.racestack())" 2>/dev/null || true)}}
+RACESTACK=${RACESTACK:-${UNICORN_RS:-$("$PY" -c "from ur_isaac import paths; print(paths.racestack())" 2>/dev/null || true)}}
 [ -n "$RACESTACK" ] && RACESTACK=$(realpath "$RACESTACK")
 GLOBALPLAN=""                 # racestack README `cargo build --release` -> target/release; older lab builds: target/unicorn-globalplan/release
 for g in target/release/unicorn-globalplan target/unicorn-globalplan/release/unicorn-globalplan; do

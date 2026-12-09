@@ -87,7 +87,7 @@ import numpy as np  # noqa: E402
 import isaaclab.sim as sim_utils  # noqa: E402
 from isaaclab_physx.physics import PhysxCfg  # noqa: E402
 
-from unicorn_sim.sim.f110_env import F110IsaacEnv  # noqa: E402
+from ur_isaac.sim.f110_env import F110IsaacEnv  # noqa: E402
 
 WHEELBASE = 0.344
 
@@ -140,15 +140,15 @@ def main() -> None:
         if args.dynamics == "single_track":
             import yaml
 
-            from unicorn_sim.sim.single_track import DEFAULT_PARAMS_FILE
+            from ur_isaac.sim.single_track import DEFAULT_PARAMS_FILE
 
             with open(args.vehicle_params or DEFAULT_PARAMS_FILE) as f:
                 params = yaml.safe_load(f)
             params["_tire"] = args.tire
             params["_conversion"] = args.conversion
             extra["single_track_params"] = params
-        from unicorn_sim.sim.racing_sim import scan_options
-        from unicorn_sim.vehicles import UNICORN_5
+        from ur_isaac.sim.racing_sim import scan_options
+        from ur_isaac.vehicles import UNICORN_5
 
         def pair(text):
             return None if text is None else tuple(float(v) for v in text.split(","))

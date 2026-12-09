@@ -1,4 +1,4 @@
-# RViz2 view of the simulator's topics (racing-sim, 0.1.1-beta): map, ducts map, 2D scan, Mid-360, true odometry, TF.
+# RViz2 view of the simulator's topics (ur-isaac, 0.1.1-beta): map, ducts map, 2D scan, Mid-360, true odometry, TF.
 # rviz2 -d racing_sim.rviz   (same ROS_DOMAIN_ID and RMW_IMPLEMENTATION=rmw_cyclonedds_cpp as the simulator)
 Panels:
   - Class: rviz_common/Displays

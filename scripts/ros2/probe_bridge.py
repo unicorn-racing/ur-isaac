@@ -14,10 +14,10 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 import importlib.util
 
 _spec = importlib.util.spec_from_file_location(
-    "unicorn_sim_ros2", os.path.join(os.path.dirname(__file__), "..", "..", "unicorn_sim", "ros2.py")
+    "ur_isaac_ros2", os.path.join(os.path.dirname(__file__), "..", "..", "ur_isaac", "ros2.py")
 )
 ros2 = importlib.util.module_from_spec(_spec)
-sys.modules["unicorn_sim_ros2"] = ros2
+sys.modules["ur_isaac_ros2"] = ros2
 _spec.loader.exec_module(ros2)
 
 parser = argparse.ArgumentParser()

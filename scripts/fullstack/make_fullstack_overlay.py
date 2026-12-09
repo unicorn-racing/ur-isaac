@@ -24,7 +24,7 @@ from pathlib import Path
 
 import yaml
 
-from unicorn_sim import paths
+from ur_isaac import paths
 
 U = Path(paths.racestack() or "/nonexistent-set-RACESTACK")
 SRC = U / "ros" / ".install" / "share" / "stack_master"

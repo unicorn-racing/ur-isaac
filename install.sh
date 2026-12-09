@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
 # Install everything the simulator needs into one new conda environment (no sudo):
 #   Python 3.12, Isaac Sim 6.2.0 (pip), Isaac Lab v3.0.0 (git tag, cloned into the workspace),
-#   and this repo (unicorn_sim: car, sensors, worlds, the racing-sim command). The car and hall USDs come separately
-#   (racing-sim fetch-assets, repo sim-assets).
+#   and this repo (ur_isaac: car, sensors, worlds, the ur-isaac command). The car and hall USDs come separately
+#   (ur-isaac fetch-assets, repo sim-assets).
 #
 #   bash sim/install.sh [workspace]          workspace = the folder holding sim/ (default: sim/..)
 #
-# Environment: RACING_SIM_ENV  conda env name (default racing-sim)
+# Environment: UR_ISAAC_ENV  conda env name (default ur-isaac; the old RACING_SIM_ENV is still read)
 #              ISAACLAB_DIR    an existing Isaac Lab v3.0.0 checkout to use instead of cloning one
 # Takes 15-40 min and about 30 GB (most of it the Isaac Sim wheels). Logs to <workspace>/install-<env>.log.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 WS=$(realpath "${1:-$HERE/..}")
-ENV=${RACING_SIM_ENV:-racing-sim}
+ENV=${UR_ISAAC_ENV:-${RACING_SIM_ENV:-ur-isaac}}
 LOG=$WS/install-$ENV.log
 # packages in ~/.local/lib/python3.12 (pip install --user) would leak into the env: keep them out, here and on activate
 export PYTHONNOUSERSITE=1
@@ -53,17 +53,17 @@ say "    isaaclab.sh --install (core + newton + rsl-rl + kit viewer)"
 (cd "$ISAACLAB" && env CONDA_PREFIX="$PREFIX" CONDA_DEFAULT_ENV="$ENV" PATH="$PREFIX/bin:$PATH" OMNI_KIT_ACCEPT_EULA=YES \
    ./isaaclab.sh --install 'newton,rl[rsl-rl],visualizer[kit]') >> "$LOG" 2>&1
 
-say "4/5 sim (unicorn_sim, racing-sim command)"
+say "4/5 sim (ur_isaac, ur-isaac command)"
 "$PY" -m pip install -q -e "$HERE" >> "$LOG" 2>&1
 
 say "5/5 env variables (OMNI_KIT_ACCEPT_EULA=YES, PYTHONNOUSERSITE=1 on conda activate)"
 conda env config vars set -n "$ENV" OMNI_KIT_ACCEPT_EULA=YES PYTHONNOUSERSITE=1 >> "$LOG" 2>&1
 "$PY" - <<'EOF' | tee -a "$LOG"
 import importlib.metadata as md
-for p in ("isaacsim", "isaaclab", "isaaclab_physx", "torch", "unicorn-sim"):
+for p in ("isaacsim", "isaaclab", "isaaclab_physx", "torch", "ur-isaac"):
     try:
         print(f"  {p:16s} {md.version(p)}")
     except md.PackageNotFoundError:
         print(f"  {p:16s} MISSING")
 EOF
-say "done. Next: conda activate $ENV && racing-sim check"
+say "done. Next: conda activate $ENV && ur-isaac check"

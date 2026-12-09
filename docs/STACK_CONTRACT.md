@@ -1,8 +1,8 @@
 # 다른 스택을 붙일 때의 계약 (sim 0.1.1-beta)
 
-시뮬레이터(`scripts/ros2_sim.py`, `racing-sim demo`)는 실차의 드라이버(Hokuyo, Livox, IMU, VESC)와 스택에 딸린 2D 시뮬레이터
+시뮬레이터(`scripts/ros2_sim.py`, `ur-isaac demo`)는 실차의 드라이버(Hokuyo, Livox, IMU, VESC)와 스택에 딸린 2D 시뮬레이터
 (`gym_bridge`)가 내던 토픽을 같은 이름·형식으로 낸다. 어떤 ROS 2 스택이든 아래를 맞추면 붙는다. 값은 코드
-(`scripts/ros2_sim.py`, `unicorn_sim/ros2.py`)와 2026-11-24 실행에서 확인한 것이다. 자세한 근거는 `docs/ros2_bridge.md`. 예로 붙인 스택은 racestack `v0.1.0-beta`(`docs/repos-stack.yaml`: 폴더 `unicorn-rs`, 옆에 진짜 폴더 `unicorn-racing-stack`; 받기와 빌드는 TUTORIAL 2-2, 확인한 것은 KNOWN_ISSUES).
+(`scripts/ros2_sim.py`, `ur_isaac/ros2.py`)와 2026-11-24 실행에서 확인한 것이다. 자세한 근거는 `docs/ros2_bridge.md`. 예로 붙인 스택은 racestack `v0.1.0-beta`(`docs/repos-stack.yaml`: 폴더 `unicorn-rs`, 옆에 진짜 폴더 `unicorn-racing-stack`; 받기와 빌드는 TUTORIAL 2-2, 확인한 것은 KNOWN_ISSUES).
 
 ## 1. 시뮬레이터가 내는 것
 
@@ -41,7 +41,7 @@
 - **참값**: `/car_state/odom`과 `map → base_link`를 그대로 쓴다. 제어·계획만 시험할 때.
 - **자기 위치 추정**: 시뮬레이터에 `--no-map-tf`. 스택의 위치 추정기가 `/scan`(또는 `/livox/lidar`), `/vesc/odom`, `/imu/data`로
   `map → base_link`를 낸다. 스택이 `/car_state/odom`에 자기 추정을 내면 참값을 `--odom-topic /sim/truth/odom`처럼 옮겨
-  채점에만 쓴다(`racing-sim stack race`가 이렇게 한다).
+  채점에만 쓴다(`ur-isaac stack race`가 이렇게 한다).
 
 ## 4. 스택 쪽에서 끌 것: 자체 시뮬레이터
 

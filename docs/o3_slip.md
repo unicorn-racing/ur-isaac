@@ -1,7 +1,7 @@
 # O3 in slip and in closed loop: what was wrong and the variant F (2026-11-23, stream S4)
 
 Results, tools, logs: `<lab results>/2026-11-23-s4-slip/` (`README.md` there has every table).
-Code: `unicorn_sim/sim/tire_forces.py` (new options), `unicorn_sim/sim/steer_actuator.py` (new),
+Code: `ur_isaac/sim/tire_forces.py` (new options), `ur_isaac/sim/steer_actuator.py` (new),
 hooks in `racing_sim.py`, `scripts/ros2_sim.py --steer-actuator`, harness `run_validate.py --steer-actuator`,
 diagnosis `scripts/slip/diag_windows.py`, `scripts/slip/probe_steer.py`. All defaults are unchanged bit for bit (checked:
 harness w2 + h1115 GPU with `--heading-legacy` identical to `o3-fast/harness/merged_default_b4b1797`, max |diff| 0;

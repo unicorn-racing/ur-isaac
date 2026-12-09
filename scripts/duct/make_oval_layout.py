@@ -20,11 +20,11 @@ import sys
 import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-from unicorn_sim.worlds.duct.layout import LAYOUT_DIR, load_layout  # noqa: E402
+from ur_isaac.worlds.duct.layout import LAYOUT_DIR, load_layout  # noqa: E402
 
-from unicorn_sim import paths  # noqa: E402
+from ur_isaac import paths  # noqa: E402
 
-# hall -> (layout json, ray-cast triangles) under the assets root (RACING_SIM_ASSETS)
+# hall -> (layout json, ray-cast triangles) under the assets root (UR_ISAAC_ASSETS)
 HALLS = {"hall_v2": (paths.hall_layout_json("hall_v2"), paths.hall_raycast_npz("hall_v2"))}
 
 

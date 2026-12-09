@@ -6,7 +6,7 @@
   </picture>
 </p>
 
-<h1 align="center">sim-isaac · racing-sim</h1>
+<h1 align="center">UR-Isaac · ur-isaac</h1>
 
 <p align="center"><b>The UNICORN race car in Isaac Sim: real sensors, a car fitted to real driving, the lab hall as a digital twin</b></p>
 
@@ -31,7 +31,7 @@
 <td width="33%" valign="top">
 
 **🏁 One command**<br>
-<code>racing-sim demo</code>: hall twin, duct track and the fitted car, driving in a minute after install.
+<code>ur-isaac demo</code>: hall twin, duct track and the fitted car, driving in a minute after install.
 
 </td>
 <td width="33%" valign="top">
@@ -69,12 +69,12 @@ as is, without changes. You do not need to install ROS on the host (the ROS 2 Ja
 Paste this into a coding agent (Claude Code, Codex, Gemini CLI, ...):
 
 ```text
-Clone https://github.com/unicorn-racing/sim-isaac, read README.md, and set it up on this machine following "Install and run → By hand".
-Check it with `racing-sim check` and `racing-sim demo`. Ask before using sudo.
+Clone https://github.com/unicorn-racing/ur-isaac, read README.md, and set it up on this machine following "Install and run → By hand".
+Check it with `ur-isaac check` and `ur-isaac demo`. Ask before using sudo.
 ```
 
 The agent clones the repository, installs by following the QUICKSTART linked under "By hand", and runs the two commands above.
-Afterwards, look at the output of `racing-sim check` and at the demo's result folder (`topview.gif`, `summary.json`) yourself.
+Afterwards, look at the output of `ur-isaac check` and at the demo's result folder (`topview.gif`, `summary.json`) yourself.
 
 ### By hand
 
@@ -82,22 +82,26 @@ For installation and the first drive, follow [the QUICKSTART in unicorn-racing/d
 If it is already installed:
 
 ```bash
-conda activate racing-sim
-racing-sim check            # check the environment
-racing-sim demo             # hall + duct ellipse + O3 F car, 60 s with the built-in pure pursuit (no stack)
+conda activate ur-isaac
+ur-isaac check            # check the environment
+ur-isaac demo             # hall + duct ellipse + O3 F car, 60 s with the built-in pure pursuit (no stack)
 ```
 
-## Command `racing-sim`
+Installed before 0.2 (when it was `racing-sim`)? The old conda env `racing-sim`, the command `racing-sim`, `import unicorn_sim`,
+`RACING_SIM_ASSETS` and the folders `~/.config/racing-sim`, `~/.local/share/racing-sim` keep working for one release.
+After pulling, run `pip uninstall -y unicorn-sim && pip install -e .` in this folder once (CHANGELOG 0.2.0).
+
+## Command `ur-isaac`
 
 | Command | What it does |
 |---|---|
-| `racing-sim check [--sim]` | GPU and driver, VRAM (warns below 12 GB), Isaac Sim/Lab versions, ROS 2 inside Isaac, asset checksums, Docker, disk, CPU load. `--sim` starts the simulator for 3 seconds |
-| `racing-sim demo [--seconds 60] [--speed 2.0] [--track <layout>] [--record gif,bag] [--camera]` | The built-in pure pursuit follows the track center line. The result folder gets `topview.gif`, `topview.png`, `trace.csv`, `summary.json`, `demo.npz`, and (with `bag`) a ROS 2 bag |
-| `racing-sim layout <layout.yaml> [--no-demo]` | Checks a track layout (closed ducts, lane width, start point, distance to hall walls and objects), draws a top view, then runs the demo on that track |
-| `racing-sim stack <check\|map\|race\|all> <result folder>` | Attaches the racing stack (racestack, Docker) to the simulator. `all` goes from mapping → raceline → racing with its own localization (`docs/fullstack_sim.md`) |
-| `racing-sim fetch-assets <release folder>` | Copies the asset bundle (`sim-assets-0.1.1-beta.tar.zst`), verifies the checksum, and unpacks it |
+| `ur-isaac check [--sim]` | GPU and driver, VRAM (warns below 12 GB), Isaac Sim/Lab versions, ROS 2 inside Isaac, asset checksums, Docker, disk, CPU load. `--sim` starts the simulator for 3 seconds |
+| `ur-isaac demo [--seconds 60] [--speed 2.0] [--track <layout>] [--record gif,bag] [--camera]` | The built-in pure pursuit follows the track center line. The result folder gets `topview.gif`, `topview.png`, `trace.csv`, `summary.json`, `demo.npz`, and (with `bag`) a ROS 2 bag |
+| `ur-isaac layout <layout.yaml> [--no-demo]` | Checks a track layout (closed ducts, lane width, start point, distance to hall walls and objects), draws a top view, then runs the demo on that track |
+| `ur-isaac stack <check\|map\|race\|all> <result folder>` | Attaches the racing stack (racestack, Docker) to the simulator. `all` goes from mapping → raceline → racing with its own localization (`docs/fullstack_sim.md`) |
+| `ur-isaac fetch-assets <release folder>` | Copies the asset bundle (`sim-assets-0.1.1-beta.tar.zst`), verifies the checksum, and unpacks it |
 
-Arguments after `--` are passed unchanged to the simulator (`scripts/ros2_sim.py`). Example: `racing-sim demo -- --viz kit` (open a window).
+Arguments after `--` are passed unchanged to the simulator (`scripts/ros2_sim.py`). Example: `ur-isaac demo -- --viz kit` (open a window).
 
 ## Documentation
 
@@ -106,15 +110,15 @@ Arguments after `--` are passed unchanged to the simulator (`scripts/ros2_sim.py
 - RViz config: `config/rviz/racing_sim.rviz`
 - [KNOWN_ISSUES.md](KNOWN_ISSUES.md), [FAQ.md](FAQ.md), [CHANGELOG.md](CHANGELOG.md), [NOTICE.md](NOTICE.md) (licenses and sources)
 - In depth (English): `docs/ros2_bridge.md` (topics, sensor models, time), `docs/fullstack_sim.md` (the full stack), `docs/o3_tire_forces.md`,
-  `docs/o3_slip.md`, `docs/o3_fast.md` (the O3 car), `unicorn_sim/worlds/duct/README.md` (duct tracks)
+  `docs/o3_slip.md`, `docs/o3_fast.md` (the O3 car), `ur_isaac/worlds/duct/README.md` (duct tracks)
 
 ## Layout
 
 ```
 sim/
 ├── install.sh                 # conda environment + Isaac Sim 6.2.0 + Isaac Lab v3.0.0 + this repository
-├── unicorn_sim/
-│   ├── cli.py, check_env.py   # the racing-sim command
+├── ur_isaac/
+│   ├── cli.py, check_env.py   # the ur-isaac command
 │   ├── sim/                   # RacingSim (car, sensors, track), O3 tire and steering modules, IMU noise, single-track model
 │   ├── vehicles/              # cars UNICORN_5 (SRC_dw chassis) and UNICORN_light: dimensions, actuators, sensor mounts and sensor builders
 │   ├── sensors/               # Mid-360 scan pattern (for the Isaac Lab ray caster)
@@ -125,7 +129,7 @@ sim/
 │   ├── worlds/duct/           # static duct tracks: layout format, meshes, colliders, maps (--track)
 │   ├── ros2.py                # publishes topics through the ROS 2 inside Isaac
 │   ├── demo.py, preview.py    # built-in pure pursuit, recording (GIF, bag), top view
-│   └── paths.py               # asset and stack locations (environment variables or ~/.config/racing-sim/config.yaml)
+│   └── paths.py               # asset and stack locations (environment variables or ~/.config/ur-isaac/config.yaml)
 ├── scripts/ros2_sim.py        # the simulator itself (ROS 2 interface)
 ├── scripts/check_world.py     # drive the car in a world USD + 2D scan vs the real map (render_world.py: RTX pictures)
 ├── scripts/fullstack/         # scripts that attach the full stack
@@ -139,7 +143,7 @@ Other repositories needed: `sim-assets` (car and sensor USD, Mid-360 scan patter
 
 | Variable | Meaning | Default |
 |---|---|---|
-| `RACING_SIM_ASSETS` | asset folder | `assets:` in `~/.config/racing-sim/config.yaml`, otherwise `~/.local/share/racing-sim/assets` |
-| `RACESTACK` | the built racestack folder `unicorn-rs` (with `unicorn-racing-stack` beside it; `racing-sim stack`, TUTORIAL 2-2). Resolved with realpath | `racestack:` in the config, otherwise `unicorn-rs` next to sim |
+| `UR_ISAAC_ASSETS` | asset folder | `assets:` in `~/.config/ur-isaac/config.yaml`, otherwise `~/.local/share/ur-isaac/assets` |
+| `RACESTACK` | the built racestack folder `unicorn-rs` (with `unicorn-racing-stack` beside it; `ur-isaac stack`, TUTORIAL 2-2). Resolved with realpath | `racestack:` in the config, otherwise `unicorn-rs` next to sim |
 | `STACK_IMAGE` | Docker image of the stack | `stack_image:` in the config, otherwise `unicorn-rust:jazzy` |
-| `RACING_SIM_ENV` | name of the conda environment that `install.sh` creates | `racing-sim` |
+| `UR_ISAAC_ENV` | name of the conda environment that `install.sh` creates | `ur-isaac` |

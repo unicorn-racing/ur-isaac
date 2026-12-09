@@ -13,7 +13,7 @@ set -euo pipefail
 BUILD=$(realpath -m "${1:?build dir}")
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
 PY=${PY:-$(command -v python || true)}
-RACESTACK=${RACESTACK:-${UNICORN_RS:-$("$PY" -c "from unicorn_sim import paths; print(paths.racestack())" 2>/dev/null || true)}}
+RACESTACK=${RACESTACK:-${UNICORN_RS:-$("$PY" -c "from ur_isaac import paths; print(paths.racestack())" 2>/dev/null || true)}}
 [ -n "$RACESTACK" ] && [ -f "$RACESTACK/ros/slam_install.sh" ] || { echo "RACESTACK must point at a racestack checkout (got '$RACESTACK')"; exit 2; }
 RACESTACK=$(realpath "$RACESTACK")
 STACK_IMAGE=${STACK_IMAGE:-unicorn-rust:jazzy}

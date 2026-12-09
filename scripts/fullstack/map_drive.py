@@ -5,7 +5,7 @@ ackermann_msgs/AckermannDriveStamped at 50 Hz. After --laps laps it stops, optio
 ``/slam/write_map`` (std_srvs/Trigger) and exits. Needs only rclpy, ackermann_msgs, nav_msgs, std_srvs, yaml, numpy
 (the unicorn-rust:jazzy image has them): the layout maths is repeated here so the script runs without Isaac.
 
-    python3 scripts/fullstack/map_drive.py --layout unicorn_sim/worlds/duct/layouts/hall_oval_v1.yaml --speed 1.2 --laps 3 --write-map
+    python3 scripts/fullstack/map_drive.py --layout ur_isaac/worlds/duct/layouts/hall_oval_v1.yaml --speed 1.2 --laps 3 --write-map
 
 Teleop note: the map comes from scans + wheel odometry + IMU only; the true pose here only replaces the person with the joystick.
 """

@@ -1,6 +1,6 @@
 # O3: the PhysX car with the fitted tire model (2026-11-23)
 
-`RacingSimCfg(tire_model="pacejka", tire_options={...})`, code `unicorn_sim/sim/tire_forces.py`.
+`RacingSimCfg(tire_model="pacejka", tire_options={...})`, code `ur_isaac/sim/tire_forces.py`.
 Results and tools: `<lab results>/2026-11-23-o3-tires/` (`summary.md` there has the tables).
 Plan: `plan-sim-realism.md` 4.3 (O3) and 4.4.
 
@@ -106,7 +106,7 @@ window's run).
 
 ## 4. The light chassis
 
-`UNICORN_light` (`RacingSimCfg.chassis="light"`, `unicorn_sim/vehicles/UNICORN_light.py`): `<assets>/car/chassis/SRX/SRC_simple.usd`
+`UNICORN_light` (`RacingSimCfg.chassis="light"`, `ur_isaac/vehicles/UNICORN_light.py`): `<assets>/car/chassis/SRX/SRC_simple.usd`
 (the lab's 2026-05-04 backup of the light chassis; the older `UNICORN_2.usd` of the lab base, whose docstring says SRC_simple,
 is an SRC_dw double-wishbone car, 27 bodies, the same as UNICORN_5's chassis). 11 bodies: base_link, a
 vertical slider per corner, front steering bodies, four wheels. The USD has no joint drives, so `apply_suspension("real")`
