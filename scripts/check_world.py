@@ -39,8 +39,8 @@ import torch  # noqa: E402
 
 import isaaclab.sim as sim_utils  # noqa: E402
 
-from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
-from unicorn_sim.worlds.hall.hall_world import spawn_hall  # noqa: E402
+from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
+from ur_isaac.worlds.hall.hall_world import spawn_hall  # noqa: E402
 
 HALL = "/World/Hall"
 

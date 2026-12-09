@@ -51,10 +51,10 @@ def main() -> None:
         sim = sim_utils.SimulationContext(sim_cfg)
         from isaaclab.sensors import Camera, CameraCfg   # after the app is up (an earlier pxr clashes with Kit's)
 
-        from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg
-        from unicorn_sim.worlds.hall.hall_world import set_exposure, spawn_hall
-        from unicorn_sim.worlds.hall.ros2_options import WORLD_EXPOSURE, WORLDS
-        from unicorn_sim.worlds.people import LIB, MocapPerson, Pedestrian
+        from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg
+        from ur_isaac.worlds.hall.hall_world import set_exposure, spawn_hall
+        from ur_isaac.worlds.hall.ros2_options import WORLD_EXPOSURE, WORLDS
+        from ur_isaac.worlds.people import LIB, MocapPerson, Pedestrian
 
         rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=vec(args.car), sensors=("scan", "mid360"),
                                     raycast_extra_targets=("/World/Hall/visual",)), sim)

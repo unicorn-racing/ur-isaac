@@ -1,7 +1,7 @@
 """SLAM map (slam_node /slam/write_map: <stem>.pgm/.yaml/.pbstream) -> the stack's map folder (<name>.png/.yaml/.pbstream).
 
     python -I scripts/fullstack/make_stack_map.py <b_map>/<stem> <c_map>/<name> [--clean auto|none|component|layout]
-        [--layout unicorn_sim/worlds/duct/layouts/hall_oval_v1.yaml --start-F x,y,yaw]
+        [--layout ur_isaac/worlds/duct/layouts/hall_oval_v1.yaml --start-F x,y,yaw]
 
 Why: the global planner (unicorn-globalplan, saved-map mode) reads ``<map-dir>/<name>.png`` (hard-coded), and treats every
 non-zero pixel as track (unknown 205 too), so the car's "map editor" step is needed: the lane only.
@@ -77,7 +77,7 @@ def main() -> None:
                 raise SystemExit("--clean layout needs --layout and --start-F")
             from matplotlib.path import Path as MPath
 
-            from unicorn_sim.worlds.duct.layout import load_layout
+            from ur_isaac.worlds.duct.layout import load_layout
 
             lay = load_layout(a.layout)
             sx, sy, syaw = (float(v) for v in a.start_F.split(","))

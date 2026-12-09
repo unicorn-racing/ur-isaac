@@ -30,7 +30,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from unicorn_sim.worlds.duct.layout import closed_polyline, load_layout, resample  # noqa: E402
+from ur_isaac.worlds.duct.layout import closed_polyline, load_layout, resample  # noqa: E402
 
 R_D = 0.2
 TOL = 0.03

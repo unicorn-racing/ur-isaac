@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Get the racing-sim assets (repo sim-assets: car and sensor USDs, hall twin) from a release folder: copy, check the sha256, unpack, check every file.
+# Get the ur-isaac assets (repo sim-assets: car and sensor USDs, hall twin) from a release folder: copy, check the sha256, unpack, check every file.
 #
 #   scripts/fetch_assets.sh <release folder | host:folder> [destination]
 #
 # The release folder holds sim-assets-<version>.tar.zst and its .sha256 (made by sim-assets/make_archive.sh).
-# Destination: the 2nd argument, else $RACING_SIM_ASSETS, else ~/.local/share/racing-sim/assets.
-# Writes "assets: <destination>" to ~/.config/racing-sim/config.yaml so racing-sim finds them without an env var.
+# Destination: the 2nd argument, else $UR_ISAAC_ASSETS (old name $RACING_SIM_ASSETS), else ~/.local/share/ur-isaac/assets.
+# Writes "assets: <destination>" to ~/.config/ur-isaac/config.yaml so ur-isaac finds them without an env var.
 set -euo pipefail
 SRC=${1:?"usage: $0 <release folder | host:folder> [destination]"}
 VER=0.1.1-beta
 NAME=sim-assets-$VER.tar.zst
-DEST=$(realpath -m "${2:-${RACING_SIM_ASSETS:-$HOME/.local/share/racing-sim/assets}}")
+DEST=$(realpath -m "${2:-${UR_ISAAC_ASSETS:-${RACING_SIM_ASSETS:-$HOME/.local/share/ur-isaac/assets}}}")
 command -v zstd >/dev/null || { echo "zstd is missing (Ubuntu: sudo apt install zstd)"; exit 1; }
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
@@ -30,7 +30,7 @@ mkdir -p "$DEST"
 zstd -dc "$TMP/$NAME" | tar -x -C "$DEST"
 (cd "$DEST" && sha256sum -c --quiet MANIFEST.sha256) || { echo "[fetch_assets] a file does not match MANIFEST.sha256"; exit 1; }
 cp "$TMP/$NAME.sha256" "$DEST/ARCHIVE.sha256"
-CFG=${XDG_CONFIG_HOME:-$HOME/.config}/racing-sim/config.yaml
+CFG=${XDG_CONFIG_HOME:-$HOME/.config}/ur-isaac/config.yaml
 mkdir -p "$(dirname "$CFG")"
 touch "$CFG"
 grep -v '^assets:' "$CFG" > "$CFG.tmp" || true

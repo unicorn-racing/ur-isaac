@@ -37,8 +37,8 @@ import torch  # noqa: E402
 import isaaclab.sim as sim_utils  # noqa: E402
 from isaaclab_physx.physics import PhysxCfg  # noqa: E402
 
-from unicorn_sim.o3_presets import cfg_kwargs as o3_kwargs  # noqa: E402
-from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
+from ur_isaac.o3_presets import cfg_kwargs as o3_kwargs  # noqa: E402
+from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
 
 
 def main() -> None:

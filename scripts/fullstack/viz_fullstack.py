@@ -24,7 +24,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from unicorn_sim.worlds.duct.layout import load_layout  # noqa: E402
+from ur_isaac.worlds.duct.layout import load_layout  # noqa: E402
 
 FOOT = np.array([[-0.08, -0.15], [0.44, -0.15], [0.52, 0.0], [0.44, 0.15], [-0.08, 0.15], [-0.08, -0.15]])
 

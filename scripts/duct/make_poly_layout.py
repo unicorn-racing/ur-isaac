@@ -27,7 +27,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..",
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from make_oval_layout import HALLS, hall_slice, offset, thin  # noqa: E402
 
-from unicorn_sim.worlds.duct.layout import LAYOUT_DIR, load_layout  # noqa: E402
+from ur_isaac.worlds.duct.layout import LAYOUT_DIR, load_layout  # noqa: E402
 
 
 def rounded_polygon(V: np.ndarray, R: np.ndarray, step: float = 0.02):

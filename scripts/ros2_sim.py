@@ -5,7 +5,7 @@ map_server map (the map the stack itself uses). The process publishes the topics
 from its simulator and from the real car's drivers, and listens to the Ackermann drive topic.
 No ROS installation is needed on the host: the ROS 2 runtime bundled with Isaac Sim is used.
 
-    # terminal 1: simulator (host, conda env racing-sim)
+    # terminal 1: simulator (host, conda env ur-isaac)
     python scripts/ros2_sim.py --map <stack>/stack_master/maps/f/f.yaml --scan-topic /scan_raw
 
     # terminal 2: the stack (its Docker image, --network host, CycloneDDS, same ROS_DOMAIN_ID)
@@ -60,10 +60,10 @@ _early = _early_args()
 import importlib.util  # noqa: E402
 
 _spec = importlib.util.spec_from_file_location(
-    "_unicorn_sim_ros2_boot", os.path.join(os.path.dirname(__file__), "..", "unicorn_sim", "ros2.py")
+    "_ur_isaac_ros2_boot", os.path.join(os.path.dirname(__file__), "..", "ur_isaac", "ros2.py")
 )
 _boot = importlib.util.module_from_spec(_spec)
-sys.modules["_unicorn_sim_ros2_boot"] = _boot
+sys.modules["_ur_isaac_ros2_boot"] = _boot
 _spec.loader.exec_module(_boot)
 ROS_RUNTIME = _boot.ensure_ros_environment(rmw=_early.rmw, domain_id=_early.domain)
 
@@ -106,12 +106,12 @@ g.add_argument("--tire-model", default="", choices=["", "pacejka"],
 g.add_argument("--tire-options", default="", help="physx --tire-model: tire_forces options k=v,k=v (e.g. substeps=1,fz_source=joint)")
 g.add_argument("--steer-actuator", default="", choices=["", "fitted"],
                help="physx: fitted = the fitted steering servo (dead time 54.5 ms, lag 10.4 ms, rate limit) in front of a stiff "
-                    "steering drive (RacingSimCfg.steer_actuator, unicorn_sim/sim/steer_actuator.py). Default: the "
+                    "steering drive (RacingSimCfg.steer_actuator, ur_isaac/sim/steer_actuator.py). Default: the "
                     "PhysX steering drive only (about a 75 ms lag)")
 g.add_argument("--steer-options", default="", help="--steer-actuator options k=v,k=v (delay, lag, rate, stiffness, damping)")
 g.add_argument("--o3", "--tire-preset", dest="o3", default="", choices=["", "F"],
                help="named O3 variant: F = --tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted "
-                    "--steer-actuator fitted (docs/o3_slip.md; unicorn_sim/o3_presets.py). Default: none")
+                    "--steer-actuator fitted (docs/o3_slip.md; ur_isaac/o3_presets.py). Default: none")
 g.add_argument("--chassis", default="dw", choices=["dw", "light", "carbon"],
                help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera), carbon = UNICORN_carbon (the carbon-plate car)")
 g.add_argument("--wheel-actuator", default="dc_motor", choices=["dc_motor", "implicit"])
@@ -239,17 +239,17 @@ g.add_argument("--trace", default="", help="write the car's state at 20 Hz to th
 g.add_argument("--trace-attitude", action="store_true",
                help="add the chassis attitude to --trace: base_z (USD base_link above the floor [m]), roll_deg (left side up +), "
                     "pitch_deg (nose down +), laser_z (2D lidar origin above the floor [m])")
-from unicorn_sim.worlds.hall import ros2_options  # noqa: E402  (--world, --command-map, --imu-frame; off by default)
+from ur_isaac.worlds.hall import ros2_options  # noqa: E402  (--world, --command-map, --imu-frame; off by default)
 
 ros2_options.add_args(parser)
-from unicorn_sim import demo as _demo  # noqa: E402  (--autodrive, --record-dir; off by default)
+from ur_isaac import demo as _demo  # noqa: E402  (--autodrive, --record-dir; off by default)
 
-_demo.add_args(parser.add_argument_group("demo (unicorn_sim/demo.py)"))
+_demo.add_args(parser.add_argument_group("demo (ur_isaac/demo.py)"))
 add_launcher_args(parser)
 args = parser.parse_args()
 ros2_options.resolve_args(args)
 if args.o3:
-    from unicorn_sim.o3_presets import apply_to_args as _o3_preset  # noqa: E402
+    from ur_isaac.o3_presets import apply_to_args as _o3_preset  # noqa: E402
 
     _o3_preset(args, args.o3)
 SENSORS = tuple(s for s in args.sensors.split(",") if s)
@@ -265,9 +265,9 @@ import torch  # noqa: E402
 import isaaclab.sim as sim_utils  # noqa: E402
 from isaaclab_physx.physics import PhysxCfg  # noqa: E402
 
-from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
-from unicorn_sim.vehicles import UNICORN_5 as car  # noqa: E402
-from unicorn_sim.ros2 import RacingRosBridge, RosBridgeCfg  # noqa: E402
+from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg  # noqa: E402
+from ur_isaac.vehicles import UNICORN_5 as car  # noqa: E402
+from ur_isaac.ros2 import RacingRosBridge, RosBridgeCfg  # noqa: E402
 
 
 def _start_pose() -> tuple[float, float, float]:
@@ -309,7 +309,7 @@ def _resolve_scan_args() -> None:
     --scan-fields real, and v1, v2 and no preset get the defaults as before."""
     preset = {}
     if args.scan_like_real == "v3":
-        from unicorn_sim.sim.racing_sim import REAL_HOKUYO_V3
+        from ur_isaac.sim.racing_sim import REAL_HOKUYO_V3
 
         preset = {k: REAL_HOKUYO_V3[k] for k in ("scan_sweep", "scan_time_increment", "scan_sweep_lag")}
         preset.update(LIKE_REAL_V3_MESSAGE)
@@ -320,7 +320,7 @@ def _resolve_scan_args() -> None:
 
 def _scan_options() -> dict:
     """2D lidar fields of RacingSimCfg: --scan-like-real, then the single --scan-* options (after _resolve_scan_args)."""
-    from unicorn_sim.sim.racing_sim import scan_options
+    from ur_isaac.sim.racing_sim import scan_options
 
     noise_given = any(a == "--scan-noise" or a.startswith("--scan-noise=") for a in sys.argv[1:])
     # single_track: the laser stands level at 0.1795 m, so the v2 tilt is moved to give the physx car's floor line
@@ -375,7 +375,7 @@ def _stamp_summary(args, sim_stamps: bool, ready_late_ns: list, publish_lag_ns: 
 
 
 def _single_track_params() -> dict:
-    from unicorn_sim.sim.single_track import DEFAULT_PARAMS_FILE
+    from ur_isaac.sim.single_track import DEFAULT_PARAMS_FILE
 
     import yaml
 

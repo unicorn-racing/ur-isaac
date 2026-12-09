@@ -55,11 +55,11 @@ def main() -> None:
     import torch
     from isaaclab_physx.physics import PhysxCfg
 
-    from unicorn_sim.sim.racing_sim import RacingSim, RacingSimCfg, _torch, scan_options
-    from unicorn_sim.worlds.duct.layout import load_layout
-    from unicorn_sim.worlds.duct.spawn import DUCT_PRIM, spawn_duct_track
-    from unicorn_sim.worlds.hall.hall_world import spawn_hall
-    from unicorn_sim.worlds.hall.ros2_options import HALL_PRIM, WORLDS
+    from ur_isaac.sim.racing_sim import RacingSim, RacingSimCfg, _torch, scan_options
+    from ur_isaac.worlds.duct.layout import load_layout
+    from ur_isaac.worlds.duct.spawn import DUCT_PRIM, spawn_duct_track
+    from ur_isaac.worlds.hall.hall_world import spawn_hall
+    from ur_isaac.worlds.hall.ros2_options import HALL_PRIM, WORLDS
 
     os.makedirs(os.path.join(args.out, "frames"), exist_ok=True)
     lay = load_layout(args.track)

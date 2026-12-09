@@ -1,7 +1,7 @@
 # TUTORIAL
 
-QUICKSTART를 끝내서 `racing-sim demo`가 도는 상태에서 시작한다. 명령은 작업 폴더(`~/racing_ws`)에서, conda 환경
-`racing-sim`을 켠 채로 친다.
+QUICKSTART를 끝내서 `ur-isaac demo`가 도는 상태에서 시작한다. 명령은 작업 폴더(`~/racing_ws`)에서, conda 환경
+`ur-isaac`을 켠 채로 친다.
 
 두 부분으로 나눴다. **1부**는 시뮬레이터(홀, 트랙, 차, 센서)를 띄우고 센서 토픽이 ROS 2로 나오는 것까지다. 여기까지는 어떤
 스택과도 상관없다. **2부**는 그 토픽에 주행 스택을 붙이는 것이다. 팀 스택 `racestack`을 예로 들지만, 다른 스택을 붙일 때 맞출 것은
@@ -23,10 +23,10 @@ QUICKSTART를 끝내서 `racing-sim demo`가 도는 상태에서 시작한다. �
 ### 1-1. 띄우기: 홀 + 트랙 + 차 + 센서
 
 ```bash
-racing-sim demo --seconds 600 --speed 0 --record ""
+ur-isaac demo --seconds 600 --speed 0 --record ""
 ```
 
-`racing-sim demo`는 `scripts/ros2_sim.py`를 다음 설정으로 부른다(실행할 때 첫 줄에 전체 명령이 나온다).
+`ur-isaac demo`는 `scripts/ros2_sim.py`를 다음 설정으로 부른다(실행할 때 첫 줄에 전체 명령이 나온다).
 
 | 무엇 | 옵션 | 뜻 |
 |---|---|---|
@@ -161,11 +161,11 @@ python sim/scripts/duct/make_oval_layout.py --name my_oval --size 7,11 --radii 1
 #### 검사하고 그 트랙으로 달리기
 
 ```bash
-racing-sim layout my_tracks/my_oval.yaml
+ur-isaac layout my_tracks/my_oval.yaml
 ```
 
 검사 항목: 중심선이 있는지, 중심선에서 덕트 표면까지 0.35 m 이상인지, 출발점이 덕트에서 0.3 m 이상인지, 덕트가 홀의
-벽·물체(높이 0.02~0.6 m)에서 1 m 이상인지. 통과하면 `racing-sim-runs/layout-<시각>/layout.png`를 그리고, 그 트랙으로
+벽·물체(높이 0.02~0.6 m)에서 1 m 이상인지. 통과하면 `ur-isaac-runs/layout-<시각>/layout.png`를 그리고, 그 트랙으로
 데모를 돌린다(그림만 보려면 `--no-demo`). 문제가 있으면 무엇이 문제인지 적고 멈춘다.
 
 #### 손으로 쓰기 / 플래너로 그리기
@@ -191,12 +191,12 @@ start: {s: 0.0, d: 0.0}               # 중심선의 호 길이 s[m], 옆 d[m]�
 
 ### 1-6. 센서와 차 설정 바꾸기
 
-`racing-sim demo -- <옵션>`처럼 `--` 뒤에 시뮬레이터 옵션을 쓴다. 같은 옵션을 두 번 주면 뒤의 것이 이긴다.
+`ur-isaac demo -- <옵션>`처럼 `--` 뒤에 시뮬레이터 옵션을 쓴다. 같은 옵션을 두 번 주면 뒤의 것이 이긴다.
 전체 목록은 `python sim/scripts/ros2_sim.py --help`.
 
 | 하고 싶은 것 | 옵션 |
 |---|---|
-| 카메라 켜기 | `racing-sim demo --camera` (느려진다, KNOWN_ISSUES) 또는 `-- --sensors scan,mid360,imu,camera --camera-size 640x480 --camera-hz 25` |
+| 카메라 켜기 | `ur-isaac demo --camera` (느려진다, KNOWN_ISSUES) 또는 `-- --sensors scan,mid360,imu,camera --camera-size 640x480 --camera-hz 25` |
 | 센서 빼기 | `-- --sensors scan,imu` (Mid-360을 빼면 빨라진다) |
 | 라이다 잡음·최대 거리 | `-- --scan-noise 0.01 --scan-max-range 20 --scan-dropout 0.01` |
 | Mid-360 점 수 | `-- --mid360-points 12000` |
@@ -210,10 +210,10 @@ start: {s: 0.0, d: 0.0}               # 중심선의 호 길이 s[m], 옆 d[m]�
 `hall_oval_v1`(2.0 m/s, 60초)과 1-5의 `my_oval`(2.0 m/s, 40초)이다.
 
 2D 라이다는 데모에서 실차 모델(`--scan-like-real v3`: 바닥 반사, 3 mm 잡음, 0.5 % 손실, 빔마다 시각)이다. 이상적인 라이다나 다른
-조합은 `racing-sim` 없이 `python sim/scripts/ros2_sim.py --track hall_oval_v1 --sensors scan,imu --autodrive 2 --seconds 60`처럼
+조합은 `ur-isaac` 없이 `python sim/scripts/ros2_sim.py --track hall_oval_v1 --sensors scan,imu --autodrive 2 --seconds 60`처럼
 시뮬레이터를 직접 부른다(`OMNI_KIT_ACCEPT_EULA=YES`는 환경에 들어 있다).
 
-차의 맞춘 값은 `unicorn_sim/params/vehicle_params_v2.yaml`(타이어, 구동계, 조향 서보)에 있다. 타이어·구동계 값을 바꿔 보려면
+차의 맞춘 값은 `ur_isaac/params/vehicle_params_v2.yaml`(타이어, 구동계, 조향 서보)에 있다. 타이어·구동계 값을 바꿔 보려면
 파일을 복사해 고치고 `-- --tire-options params_file=<내 파일>`을 준다(조향 서보는 `--steer-options delay=..,lag=..`).
 
 ### 1-7. bag 녹화
@@ -221,7 +221,7 @@ start: {s: 0.0, d: 0.0}               # 중심선의 호 길이 s[m], 옆 d[m]�
 #### 1) 데모에서 바로 (ROS 설치 필요 없음)
 
 ```bash
-racing-sim demo --seconds 30 --record gif,bag
+ur-isaac demo --seconds 30 --record gif,bag
 ```
 
 결과 폴더의 `bag/`: ROS 2 bag(sqlite3, Jazzy 메시지)에 `/scan`, `/car_state/odom`, `/imu/data`, `/tf`(map → base_link).
@@ -284,17 +284,17 @@ cd ~/racing_ws
 연결 확인(2-3)에는 필요 없다.
 
 ```bash
-export RACESTACK=~/racing_ws/unicorn-rs      # 안 주면 sim 옆의 unicorn-rs를 쓴다; ~/.config/racing-sim/config.yaml의 "racestack: <경로>"도 된다
-racing-sim check                            # [OK] Docker, [OK] stack image, [OK] RACESTACK
+export RACESTACK=~/racing_ws/unicorn-rs      # 안 주면 sim 옆의 unicorn-rs를 쓴다; ~/.config/ur-isaac/config.yaml의 "racestack: <경로>"도 된다
+ur-isaac check                            # [OK] Docker, [OK] stack image, [OK] RACESTACK
 ```
 
-`racing-sim stack`은 `RACESTACK`을 realpath로 풀어 쓰고, 폴더 이름이 `unicorn-rs`가 아니거나 옆에 `unicorn-racing-stack`이 없거나
+`ur-isaac stack`은 `RACESTACK`을 realpath로 풀어 쓰고, 폴더 이름이 `unicorn-rs`가 아니거나 옆에 `unicorn-racing-stack`이 없거나
 빌드 결과(`ros/.install`, `ros/.msgs/install`, `target/slam-ros/prefix`, `target/release/unicorn-globalplan`)가 없으면 알려 준다.
 스택 이미지 이름을 바꿨으면 `STACK_IMAGE=<이미지>`(또는 config의 `stack_image:`).
 옛 배치(`~/racing_ws/racestack`, 0.1.1-beta 이전 문서)로 받았으면 `mv ~/racing_ws/racestack ~/racing_ws/unicorn-rs` 하고
 get_repos를 다시 돌려 `unicorn-racing-stack`을 받은 뒤 위 빌드를 다시 한다(옛 이름에서는 `docker/run.sh`가 처음부터 실패한다).
 
-`racing-sim stack`이 계약을 어떻게 맞추는지: 시뮬레이터에 `--scan-topic /scan_raw --initialpose-topic /sim/initialpose`
+`ur-isaac stack`이 계약을 어떻게 맞추는지: 시뮬레이터에 `--scan-topic /scan_raw --initialpose-topic /sim/initialpose`
 (racestack의 `scan_overlay`가 `/scan`을 냄), 레이스 때는 `--no-map-tf --odom-topic /sim/truth/odom --map <SLAM 지도>`(스택의 SLAM이
 `map → base_link`와 `/car_state/odom`을 냄). 스택은 `sim_backend:=isaac`으로 자체 `gym_bridge`를 끄고 띄운다. 모두
 `scripts/fullstack/run_fullstack.sh`에 있다.
@@ -302,7 +302,7 @@ get_repos를 다시 돌려 `unicorn-racing-stack`을 받은 뒤 위 빌드를 �
 ### 2-3. 연결만 확인 (1분)
 
 ```bash
-racing-sim stack check runs/stack_check 25
+ur-isaac stack check runs/stack_check 25
 ```
 
 시뮬레이터 + 스택 컨테이너 안의 대본 운전자(중심선 순수추종)가 25초 달리고, 시작할 때의 스캔·Mid-360 한 장을 저장한다.
@@ -311,7 +311,7 @@ racing-sim stack check runs/stack_check 25
 ### 2-4. 실차와 같은 순서로 전체: 지도 → 레이스라인 → 레이스 (약 8분)
 
 ```bash
-racing-sim stack all runs/stack_all
+ur-isaac stack all runs/stack_all
 ```
 
 실차에서 하는 순서 그대로다: (1) 사람이 운전하는 대신 대본 운전자가 2바퀴 돌며 스택의 SLAM(`slam_node`)이 지도를 만든다,
@@ -330,7 +330,7 @@ map hall_oval_slam.pbstream)` 줄로 어느 쪽인지 알 수 있다(날 지도�
 띄운다. 예:
 
 ```bash
-racing-sim demo --seconds 600 --speed 0 --record "" -- --no-map-tf --odom-topic /sim/truth/odom   # 위치는 스택이 낸다
+ur-isaac demo --seconds 600 --speed 0 --record "" -- --no-map-tf --odom-topic /sim/truth/odom   # 위치는 스택이 낸다
 ```
 
 [docs/STACK_CONTRACT.md](docs/STACK_CONTRACT.md)의 점검표 9개를 차례로 확인한다. 붙었는지는 `ros2 topic hz /vesc/ackermann_cmd`가
@@ -341,4 +341,4 @@ racing-sim demo --seconds 600 --speed 0 --record "" -- --no-map-tf --odom-topic 
 차량 모델을 실차 기록으로 다시 맞추거나(sysid), 시뮬레이터를 실차와 같은 자로 채점(검증 하니스)하거나, 실차 bag을
 정리하는 도구는 비공개 저장소 `sim2real`에 있다(`python3 docs/tools/get_repos.py docs/repos-research.yaml --base $UR`).
 데이터는 들어 있지 않다(연구실 서버에만 있음). 시작점: `sim2real/sysid/README.md`, `sim2real/docs/validation.md`.
-맞춘 결과(`sysid/out/vehicle_params*.yaml`)를 `sim/unicorn_sim/params/`에 복사하면 시뮬레이터가 그 값을 쓴다.
+맞춘 결과(`sysid/out/vehicle_params*.yaml`)를 `sim/ur_isaac/params/`에 복사하면 시뮬레이터가 그 값을 쓴다.

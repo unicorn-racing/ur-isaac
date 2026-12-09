@@ -1,7 +1,7 @@
 # O3 throughput: CUDA-graph step (2026-11-23)
 
 `RacingSimCfg(tire_model="pacejka", tire_options={"cuda_graph": True, "compile": True})`, code
-`unicorn_sim/sim/tire_fast.py` (+ hooks in `tire_forces.py`, `racing_sim.py`).
+`ur_isaac/sim/tire_fast.py` (+ hooks in `tire_forces.py`, `racing_sim.py`).
 Results, tools and logs: `<lab results>/2026-11-23-o3-fast/` (`bench_table.md`,
 `throughput.png`, `prof/`, `harness/`, `probes/`, `bitid/`).
 

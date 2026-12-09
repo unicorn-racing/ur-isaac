@@ -15,7 +15,7 @@
 #   SLAM_MAP   race: slam_node's map inside the container (default the overlay's .pbstream)
 #   SIM_ARGS / LAUNCH_ARGS / SLAM_ARGS  extra arguments     PY  python of the Isaac env (default: active env)
 #   RACESTACK   built racestack checkout, a real folder named unicorn-rs with a real ../unicorn-racing-stack next to it
-#               (or racestack: in ~/.config/racing-sim/config.yaml, else ../unicorn-rs next to this sim checkout)
+#               (or racestack: in ~/.config/ur-isaac/config.yaml, else ../unicorn-rs next to this sim checkout)
 #   STACK_IMAGE the stack's Docker image (default unicorn-rust:jazzy, as racestack's README builds it)
 #   SLAM_BUILD  slam_node build folder from scripts/fullstack/build_slam_node.sh (its prefix/ replaces racestack's
 #               target/slam-ros/prefix for mapping and race; default: racestack's own build)
@@ -26,7 +26,7 @@ PHASE=${1:?phase: check|map|race}
 OUT=$(realpath -m "${2:?out dir}")
 ARG3=${3:-}
 HERE=$(cd "$(dirname "$0")/../.." && pwd)
-RACESTACK=${RACESTACK:-${UNICORN_RS:-$(python -c "from unicorn_sim import paths; print(paths.racestack())" 2>/dev/null || true)}}
+RACESTACK=${RACESTACK:-${UNICORN_RS:-$(python -c "from ur_isaac import paths; print(paths.racestack())" 2>/dev/null || true)}}
 [ -n "$RACESTACK" ] && [ -d "$RACESTACK/ros" ] || { echo "RACESTACK must point at a built racestack (unicorn-rs) checkout (got '$RACESTACK')"; exit 2; }
 RACESTACK=$(realpath "$RACESTACK")    # a real path: racestack's docker/run.sh mounts the parent folder
 [ -d "$(dirname "$RACESTACK")/unicorn-racing-stack" ] || echo "[run] WARN: no real unicorn-racing-stack/ next to $RACESTACK (racestack's build needs it; docs/repos-stack.yaml)"
@@ -41,7 +41,7 @@ SENSORS=${SENSORS:-scan,mid360,imu}
 SPEED=${SPEED:-1.2}
 STARTUP=${STARTUP:-20}
 SIMCAR=${SIMCAR:---dynamics physx --suspension real --o3 F --scan-like-real v3 --imu-noise cv7 --command-map car --imu-frame car}
-LAYOUT=$HERE/unicorn_sim/worlds/duct/layouts/$TRACK.yaml
+LAYOUT=$HERE/ur_isaac/worlds/duct/layouts/$TRACK.yaml
 mkdir -p "$OUT"
 TAG=rsim-fs-$PHASE-$$
 TASKSET=""; [ -n "${SIM_CPUS:-}" ] && TASKSET="taskset -c $SIM_CPUS"
@@ -100,7 +100,7 @@ check)
   "${DOCK[@]}" --name "$TAG-snap" "$STACK_IMAGE" bash -c "$ENVSH; python3 /hm/scripts/fullstack/scan_snapshot.py \
       --out /out/snapshot_start.json" > "$OUT/snapshot.log" 2>&1 || true
   "${DOCK[@]}" --name "$TAG-drive" "$STACK_IMAGE" bash -c "$ENVSH; python3 /hm/scripts/fullstack/map_drive.py \
-      --layout /hm/unicorn_sim/worlds/duct/layouts/$TRACK.yaml --speed $SPEED --laps 100 --settle 2 & P=\$!; sleep $DUR; kill \$P; wait \$P" \
+      --layout /hm/ur_isaac/worlds/duct/layouts/$TRACK.yaml --speed $SPEED --laps 100 --settle 2 & P=\$!; sleep $DUR; kill \$P; wait \$P" \
       > "$OUT/drive.log" 2>&1 || true
   stop_sim
   ;;
@@ -123,7 +123,7 @@ EOF
       --ros-args --params-file /out/slam_mapping.yaml ${SLAM_ARGS:-} > /out/slam.log 2>&1" >/dev/null
   sleep 3
   "${DOCK[@]}" --name "$TAG-drive" "$STACK_IMAGE" bash -c "$ENVSH; python3 /hm/scripts/fullstack/map_drive.py \
-      --layout /hm/unicorn_sim/worlds/duct/layouts/$TRACK.yaml --speed $SPEED --laps $LAPS --settle 3 --write-map \
+      --layout /hm/ur_isaac/worlds/duct/layouts/$TRACK.yaml --speed $SPEED --laps $LAPS --settle 3 --write-map \
       --log /out/map_drive.json" > "$OUT/drive.log" 2>&1 || true
   docker logs "$TAG-slam" > "$OUT/slam_container.log" 2>&1 || true
   docker rm -f "$TAG-slam" >/dev/null 2>&1 || true

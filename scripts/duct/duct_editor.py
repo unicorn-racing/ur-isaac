@@ -27,8 +27,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
-from unicorn_sim import paths  # noqa: E402
-from unicorn_sim.worlds.duct.layout import find_layout  # noqa: E402
+from ur_isaac import paths  # noqa: E402
+from ur_isaac.worlds.duct.layout import find_layout  # noqa: E402
 
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument("--layout", required=True)

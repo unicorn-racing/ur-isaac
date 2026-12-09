@@ -8,18 +8,18 @@ system runs" at low speed. Accuracy was not the goal. Results: `<lab results>/20
 
 | piece | where |
 |---|---|
-| hall | `--world hall_v2`: stream B's hall v2 USD, curtains closed (`unicorn_sim/worlds/hall/ros2_options.py`). Also `--world room_i104`: lab room I104 with its furniture and floor ducts (sim-assets `tools/room_i104/README.md`) |
-| duct track | `--track hall_oval_v1` (`unicorn_sim/worlds/duct/`, README there). Static Ø0.4 m ducts with a 9 x 13 m rounded-rectangle centre line, lane 1.8 m between the duct surfaces. The 2D lidar and the Mid-360 ray-cast the duct meshes. The colliders are static capsules. Contact = the body comes within 5 cm of a duct footprint |
-| car | `--o3 F` = `--tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted --steer-actuator fitted` (`unicorn_sim/o3_presets.py`), plus `--suspension real --scan-like-real v3 --imu-noise cv7 --command-map car --imu-frame car` |
+| hall | `--world hall_v2`: stream B's hall v2 USD, curtains closed (`ur_isaac/worlds/hall/ros2_options.py`). Also `--world room_i104`: lab room I104 with its furniture and floor ducts (sim-assets `tools/room_i104/README.md`) |
+| duct track | `--track hall_oval_v1` (`ur_isaac/worlds/duct/`, README there). Static Ø0.4 m ducts with a 9 x 13 m rounded-rectangle centre line, lane 1.8 m between the duct surfaces. The 2D lidar and the Mid-360 ray-cast the duct meshes. The colliders are static capsules. Contact = the body comes within 5 cm of a duct footprint |
+| car | `--o3 F` = `--tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted --steer-actuator fitted` (`ur_isaac/o3_presets.py`), plus `--suspension real --scan-like-real v3 --imu-noise cv7 --command-map car --imu-frame car` |
 | sensors | `scan,mid360,imu` (no camera; with the camera the 11-23 O3 car ran at RTF 0.71) |
 | scripts | `scripts/fullstack/run_fullstack.sh` (phases `check`, `map`, `race`); `map_drive.py` (stands in for the human driver during mapping: pure pursuit on the layout centre line using the true pose; the map itself comes from scans + wheel odometry only); `make_stack_map.py` (the car's "map editor" step); `make_fullstack_overlay.py` (ament overlay with the map folder, sector files, the car's controller/state-machine values and the slam params); `init_pose.py`; `record_odom.py`; `analyze_fullstack.py` |
 
 The stack's files are never edited. Everything it needs differently comes from an ament overlay prefix placed in front of
 `AMENT_PREFIX_PATH`, from launch arguments, or from a slam params file.
 
-## Commands (repo root, env racing-sim active; one Isaac process at a time; ~2.5 min wall per phase)
+## Commands (repo root, env ur-isaac active; one Isaac process at a time; ~2.5 min wall per phase)
 
-All of the steps below in one command: `racing-sim stack all <out>` (`scripts/fullstack/run_stack_all.sh`).
+All of the steps below in one command: `ur-isaac stack all <out>` (`scripts/fullstack/run_stack_all.sh`).
 
 ```bash
 R=<out dir>; PYT=python; U=$RACESTACK        # RACESTACK = a built racestack checkout: real folder unicorn-rs, real ../unicorn-racing-stack (TUTORIAL 2-2)
@@ -71,7 +71,7 @@ taskset, and thread limits. It went away only when that job was paused.
 
 ## Asymmetric track and real time under CPU load (2026-11-24, asym-track)
 
-`TRACK=hall_asym_v1 MAP=hall_asym_slam racing-sim stack all <out>` runs the same pipeline on the asymmetric layout (results
+`TRACK=hall_asym_v1 MAP=hall_asym_slam ur-isaac stack all <out>` runs the same pipeline on the asymmetric layout (results
 `2026-11-24-asym-track/`). With other jobs on the machine (load 6-10) the default
 sensors (`scan,mid360,imu`) ran at RTF 0.74-0.96. The sim needs about 0.94 s of wall time per simulated second even on an idle
 machine, and about 0.21 s of that is the Mid-360, which racestack does not subscribe to. `SENSORS=scan,imu` brought the
@@ -83,14 +83,14 @@ same runs to RTF 0.988-1.000. Use it for stack runs when the machine is shared. 
 
 ```bash
 RACESTACK=<racestack checkout> scripts/fullstack/build_slam_node.sh <build_dir>     # racestack's ros/slam_install.sh, checkout read-only
-SLAM_BUILD=<build_dir> MAP_IMU=1 TRACK=hall_asym_v1 MAP=hall_asym_slam SENSORS=scan,imu racing-sim stack all <out>
+SLAM_BUILD=<build_dir> MAP_IMU=1 TRACK=hall_asym_v1 MAP=hall_asym_slam SENSORS=scan,imu ur-isaac stack all <out>
 ```
 
 `build_slam_node.sh` mounts the racestack checkout read-only, copies its cargo cache once, and writes the binary and an ament prefix
 into `<build_dir>` (with `build_info.txt`: racestack and lidar2d-slam commits, sha256). `SLAM_BUILD` puts that prefix in front of
 racestack's `target/slam-ros/prefix` for every container of `run_fullstack.sh`, so mapping, the race launch file and slam_node all
 come from the same build. `MAP_IMU=1` keeps `/imu/data` in mapping (default still off, for the 2026-11-16 build). When mapping
-wrote a `.pbstream`, `racing-sim stack all` localizes on it; `LOCALIZE_ON=raw` keeps the raw-map behaviour.
+wrote a `.pbstream`, `ur-isaac stack all` localizes on it; `LOCALIZE_ON=raw` keeps the raw-map behaviour.
 
 Results (2026-11-24, `results/2026-11-24-asym-newslam/`, three races per arm at x 0.4, `SENSORS=scan,imu`, same afternoon, load 2-9):
 

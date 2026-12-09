@@ -20,7 +20,7 @@ import numpy as np
 import pandas as pd
 
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
-from unicorn_sim.worlds.duct.layout import load_layout  # noqa: E402
+from ur_isaac.worlds.duct.layout import load_layout  # noqa: E402
 
 FOOT_X = np.array([-0.08, 0.44, 0.44, -0.08, 0.18, 0.18, 0.44, -0.08])
 FOOT_Y = np.array([-0.15, -0.15, 0.15, 0.15, -0.15, 0.15, 0.0, 0.0])
@@ -146,7 +146,7 @@ def main() -> None:
     if lay.hall in HALLS:
         pts, lab = hall_slice(HALLS[lay.hall][1])
     else:                       # room worlds (room_i104): walls, pillars and furniture boxes from <assets>/<world>/*.json
-        from unicorn_sim import paths as _p
+        from ur_isaac import paths as _p
         pts, lab = [], []
         d_ = os.path.join(_p.assets_root(), lay.hall)
         sp = json.load(open(os.path.join(d_, f"{lay.hall}_spec.json")))

@@ -6,7 +6,7 @@
 
 - **GPU 메모리.** 16 GB GPU에서 확인했다. 데모(라이다 둘 + IMU, 카메라 없음)는 GPU를 조금만 쓰지만, 카메라를 켜면
   Isaac이 RTX 렌더러를 띄워 한 프로세스가 4.8~5.5 GB를 쓴다. 다른 GPU 작업(학습 등)이 있으면 `PhysX GPU Create Stream fail`,
-  `CUDA error: out of memory`로 시작하지 못한다. `racing-sim check`가 빈 메모리를 알려 준다. Isaac 프로세스는 한 번에 하나만 띄운다.
+  `CUDA error: out of memory`로 시작하지 못한다. `ur-isaac check`가 빈 메모리를 알려 준다. Isaac 프로세스는 한 번에 하나만 띄운다.
 - **실시간이 안 나오는 경우 (CPU 경합).** 차 한 대는 PhysX를 CPU로 돌린다(그쪽이 GPU보다 4배 빠름). 다른 작업이 CPU를 많이
   쓰면 모든 부분이 함께 느려진다. 2026-11-24에 다른 프로젝트의 14-워커 작업이 돌 때 실시간 비율(rtf)이 0.11~0.19였고,
   GPU 물리, 코어 고정(`SIM_CPUS`), 스레드 제한, nice로도 나아지지 않았다. 그 작업을 멈추자 0.995~1.000으로 돌아왔다.
@@ -31,11 +31,11 @@
   윤곽에서 5 cm 안"으로 센다(`summary.json`의 `wall_contacts`).
 - **대칭 트랙과 SLAM.** 타원 트랙은 거의 대칭이라, 날것의 SLAM 지도(pgm)로 위치를 추정하면 닮은 자리로 뛸 수 있다. 2026-11-16
   빌드로 스택 런 세 번 중 두 번이 첫 한두 랩에 같은 굽이 출구에서 바깥 덕트에 닿았다(위치 보정 직후). 지금 소스로 빌드한
-  `slam_node`(TUTORIAL 2-2대로 새로 빌드하면 이것)는 지도 만들기에서 `.pbstream`을 쓰고, `racing-sim stack all`은 그것으로 위치를
+  `slam_node`(TUTORIAL 2-2대로 새로 빌드하면 이것)는 지도 만들기에서 `.pbstream`을 쓰고, `ur-isaac stack all`은 그것으로 위치를
   추정한다. 그렇게 하면 재위치 탐색이 런마다 수십 번에서 0~3번으로 줄고, 타원 세 런과 비대칭 트랙 여섯 런 모두 접촉이 없었다
   (2026-11-24, `docs/fullstack_sim.md`).
 - **SLAM 지도 좌표는 차의 출발 자세가 아니다.** 스택 SLAM 지도의 원점이 참 출발 자세에서 0.7~0.9 m, 5.5° 어긋난다.
-  `racing-sim stack`은 SLAM 자세가 1 m 안에 들어올 때까지만 `/initialpose`를 보낸다(계속 보내면 스캔 맞춤과 싸워 덕트에 부딪혔다).
+  `ur-isaac stack`은 SLAM 자세가 1 m 안에 들어올 때까지만 `/initialpose`를 보낸다(계속 보내면 스캔 맞춤과 싸워 덕트에 부딪혔다).
 - **홀은 v2(커튼 닫힘) 하나.** 홀 v1, 커튼 열림, 사람과 책상, 바닥의 높낮이(as-mapped)는 들어 있지 않다.
 
 ## 스택(racestack)과의 연결
@@ -52,9 +52,9 @@
   둬야 빌드된다(`docker/run.sh`가 부모 폴더를 `/work`에 붙이고 `/work/unicorn-rs`, `/work/unicorn-racing-stack`을 쓴다; 심볼릭 링크로
   이름만 맞추면 안 된다). 0.1.1-beta 처음 문서의 `repos-stack.yaml`은 `racestack/`으로 받고 옆 폴더를 받지 않아
   `docker/run.sh ros/install.sh`가 `/work/unicorn-rs/ros/install.sh: No such file or directory`로 멈췄다. 지금 `repos-stack.yaml`은
-  두 폴더를 그 배치로 받는다(TUTORIAL 2-2). `racing-sim check`와 `racing-sim stack`이 배치를 확인한다.
+  두 폴더를 그 배치로 받는다(TUTORIAL 2-2). `ur-isaac check`와 `ur-isaac stack`이 배치를 확인한다.
 - **racestack의 버전.** `docs/repos-stack.yaml`은 racestack `v0.1.0-beta`(dd6b7fa)와 `unicorn-racing-stack` jazzy `8ce1ea5`를 가리킨다.
-  2026-11-24에 그 둘을 새 폴더에 받아 TUTORIAL 2-2대로 빌드하고 `racing-sim stack check`로 확인했다(`racing-sim check` 준비됨, `stack check` 25초 주행 명령 1338개 `fresh`, 접촉 0, rtf 0.97).
+  2026-11-24에 그 둘을 새 폴더에 받아 TUTORIAL 2-2대로 빌드하고 `ur-isaac stack check`로 확인했다(`ur-isaac check` 준비됨, `stack check` 25초 주행 명령 1338개 `fresh`, 접촉 0, rtf 0.97).
   같은 새 빌드로 `stack all`도 한 번 돌렸다: 지도 만들기 2바퀴(접촉 0), 지도 정리, 레이스라인 플래너(`target/release/unicorn-globalplan`)는
   됐고, 레이스는 25.3 s에 덕트에 닿아 멈춰 한 바퀴도 못 돌았다(SLAM 위치 RMSE 0.09 m). 이때 다른 Isaac + 스택 실행과 겹쳐 RTF 0.87이었다.
   연구실의 2026-11-16 빌드로도 두 번 중 한 번은 0바퀴였으므로(위의 대칭 타원 문제와 CPU 경합) 새 빌드 탓인지는 가리지 못했다.

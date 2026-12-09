@@ -6,11 +6,11 @@ set -u
 LAY=${1:?layout}; shift
 cd "$(dirname "$0")/../.."
 TJ=$(python - "$LAY" <<'PY'
-import sys; from unicorn_sim.worlds.duct.layout import load_layout; print(load_layout(sys.argv[1]).track_path)
+import sys; from ur_isaac.worlds.duct.layout import load_layout; print(load_layout(sys.argv[1]).track_path)
 PY
 )
 HALL=$(python - "$LAY" <<'PY'
-import sys; from unicorn_sim.worlds.duct.layout import load_layout; print(load_layout(sys.argv[1]).hall)
+import sys; from ur_isaac.worlds.duct.layout import load_layout; print(load_layout(sys.argv[1]).hall)
 PY
 )
 while true; do
