@@ -33,6 +33,8 @@ parser.add_argument("--t0", type=float, required=True)
 parser.add_argument("--t1", type=float, required=True)
 parser.add_argument("--out", required=True)
 parser.add_argument("--track", default="hall_oval_v1")
+parser.add_argument("--duct-look", default="yellow", choices=["yellow", "grey"], help="duct colours (spawn.LOOKS)")
+parser.add_argument("--chassis", default="dw", help="RacingSimCfg.chassis (dw, light, carbon): the car that is drawn")
 parser.add_argument("--frame-every", type=int, default=5, help="render every N trace rows (0 = no camera)")
 parser.add_argument("--mid-every", type=int, default=2, help="Mid-360 every N trace rows (20 Hz trace -> 10 Hz)")
 parser.add_argument("--size", default="640x360")
@@ -80,40 +82,20 @@ def main() -> None:
     sim_cfg = sim_utils.SimulationCfg(dt=0.005, device=args.device, physics=PhysxCfg())
     with launch_simulation(sim_cfg, args):
         sim = sim_utils.SimulationContext(sim_cfg)
-        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan", "mid360"), suspension="real",
+        rs = RacingSim(RacingSimCfg(map_yaml="", start_pose=start, sensors=("scan", "mid360"), suspension="real", chassis=args.chassis,
                                     raycast_extra_targets=(HALL_PRIM + "/visual", DUCT_PRIM + "/visual"), seed=1, **sopts), sim)
         n_col = spawn_hall(WORLDS[lay.hall], prim_path=HALL_PRIM, disable_ground=False)
         stage = sim_utils.get_current_stage()
         floor = stage.GetPrimAtPath(HALL_PRIM + "/collision/floor_col")
         if floor.IsValid():
             floor.SetActive(False)
-        duct_info = spawn_duct_track(lay)
+        duct_info = spawn_duct_track(lay, look=args.duct_look)
         cam = None
-        vis_links = {}
         if args.frame_every > 0:
-            from isaaclab.sensors import Camera, CameraCfg
-            from pxr import Usd, UsdGeom, UsdPhysics
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from chase_cam import ChaseCam
 
-            vis = stage.DefinePrim("/World/CarVis", "Xform")
-            vis.GetReferences().AddReference(rs.car.USD_PATH)
-            for p in list(Usd.PrimRange(vis)):
-                if p.IsInstanceable():
-                    p.SetInstanceable(False)
-            for p in list(Usd.PrimRange(vis)):
-                if p.IsA(UsdPhysics.Joint):
-                    p.SetActive(False)
-                    continue
-                for api in (UsdPhysics.ArticulationRootAPI, UsdPhysics.RigidBodyAPI, UsdPhysics.CollisionAPI, UsdPhysics.MassAPI):
-                    if p.HasAPI(api):
-                        p.RemoveAPI(api)
-                if p.HasAttribute("physics:collisionEnabled"):
-                    p.GetAttribute("physics:collisionEnabled").Set(False)
-            for p in vis.GetChildren():
-                if p.IsA(UsdGeom.Xformable):
-                    vis_links[p.GetName()] = UsdGeom.Xformable(p)
-            cam = Camera(CameraCfg(prim_path="/World/ChaseCam", update_period=0.0, height=H, width=W, data_types=["rgb"],
-                                   spawn=sim_utils.PinholeCameraCfg(focal_length=12.0, horizontal_aperture=20.955,
-                                                                    clipping_range=(0.05, 100.0))))
+            cam = ChaseCam(rs, W, H, focal_length=12.0, renders_per_frame=args.renders_per_frame)
         sim.reset()
         rs.start()
         rs.reset(start)
@@ -149,7 +131,6 @@ def main() -> None:
         mid_rows, mid_pts, mid_org = [], [], []
         frames = []
         from PIL import Image
-        from pxr import Gf, UsdGeom
 
         def put(i):
             c, s = math.cos(YAW[i]), math.sin(YAW[i])
@@ -172,26 +153,7 @@ def main() -> None:
             rs.step(render=False)
 
         def render(i, eye, tgt, path):
-            bp = _torch(rs.robot.data.body_link_pose_w)[0].cpu().numpy().astype(np.float64)
-            for bi, bn in enumerate(rs.robot.body_names):
-                xf = vis_links.get(bn)
-                if xf is None:
-                    continue
-                qx_, qy_, qz_, qw_ = bp[bi, 3:7]
-                M = Gf.Matrix4d().SetRotate(Gf.Quatd(float(qw_), float(qx_), float(qy_), float(qz_)))
-                M.SetTranslateOnly(Gf.Vec3d(*map(float, bp[bi, :3])))
-                if not xf.GetOrderedXformOps() or xf.GetOrderedXformOps()[0].GetOpType() != UsdGeom.XformOp.TypeTransform:
-                    xf.ClearXformOpOrder()
-                    xf.AddTransformOp()
-                xf.GetOrderedXformOps()[0].Set(M)
-            cam.set_world_poses_from_view(torch.tensor([eye], device=rs.device, dtype=torch.float32),
-                                          torch.tensor([tgt], device=rs.device, dtype=torch.float32))
-            for _ in range(args.renders_per_frame):
-                sim.render()
-            cam.update(rs.dt, force_recompute=True)
-            img = cam.data.output["rgb"]
-            img = (img.torch if hasattr(img, "torch") else torch.as_tensor(img))[0, ..., :3].cpu().numpy()
-            Image.fromarray(img.astype(np.uint8)).save(path)
+            Image.fromarray(cam.render(sim, eye, tgt)).save(path)
 
         for i in range(n):
             put(i)

@@ -69,7 +69,7 @@ DEFAULT_OPTIONS: dict = {
     "aero_drag": True,
     "drivetrain": "vesc",      # DRIVETRAINS
     "predictor": True,         # planar chassis predictor inside the substeps
-    "diff": "slip",            # DIFFS: how left and right wheels of an axle share the axle's wheel speed
+    "diff": "offset",          # DIFFS: how left and right wheels of an axle share the axle's wheel speed (default "slip" until 2026-11-24)
     "compile": False,          # COMPILES: torch.compile the substep loop (True) or all of the per-step tire maths ("step")
     "iz_over_m": 0.0,          # > 0: set the car's yaw inertia per unit mass [m^2] (base_link Izz changed); 0 = the USD's
     "cuda_graph": True,        # GPU (default since 2026-11-23, bit-identical to eager): replay the per-step targets and tire maths as one CUDA graph (tire_fast.py; same kernels)
@@ -99,7 +99,7 @@ longitudinal slip (the fitted single-track model's one wheel per axle; its open-
 ``"open"``: equal longitudinal force on the two wheels (an open differential), solved by two Newton steps per substep.
 ``"kinematic"``: the no-slip Ackermann ratios of the steering angle (wrong when the car slips: it then drives the outer
 wheel and brakes the inner one, a yaw moment the car does not have).
-``"offset"`` (2026-11-23, S4): each wheel at the axle speed plus its hub's ground-speed offset from the axle mean
+``"offset"`` (2026-11-23, S4; the default since 2026-11-24, before ``"slip"``): each wheel at the axle speed plus its hub's ground-speed offset from the axle mean
 (``vw + vx0_i - mean(vx0)``): both wheels of an axle have the same slip velocity, the split is bounded at any yaw rate and
 equals ``"slip"`` to second order in the slip when both hubs move the same way. ``"slip"`` divides by the axle's mean hub
 speed: when the two hubs move in opposite directions along their headings (yaw about a point between them: donuts,
@@ -717,9 +717,9 @@ __all__ = ["TIRE_MODELS", "FZ_SOURCES", "FZ_SPLITS", "DRIVETRAINS", "DIFFS", "DE
 
 
 # ---------------------------------------------------------------------------------------------------------------------- RacingSim hooks
-CHASSIS: tuple[str, ...] = ("dw", "light")
+CHASSIS: tuple[str, ...] = ("dw", "light", "carbon")
 """:attr:`RacingSimCfg.chassis` values: ``"dw"`` the SRC_dw double-wishbone car (``UNICORN_5``, the default), ``"light"`` the
-SRC_simple slider chassis (``UNICORN_light``)."""
+SRC_simple slider chassis (``UNICORN_light``), ``"carbon"`` the carbon-plate car (``UNICORN_carbon``, 2026-11-25)."""
 
 
 def car_module(chassis: str = "dw"):
@@ -728,6 +728,8 @@ def car_module(chassis: str = "dw"):
         from unicorn_sim.vehicles import UNICORN_5 as car
     elif chassis == "light":
         from unicorn_sim.vehicles import UNICORN_light as car
+    elif chassis == "carbon":
+        from unicorn_sim.vehicles import UNICORN_carbon as car
     else:
         raise ValueError(f"chassis must be one of {CHASSIS}, got {chassis!r}")
     return car

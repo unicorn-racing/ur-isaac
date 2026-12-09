@@ -23,6 +23,8 @@ parser.add_argument("--out", required=True)
 parser.add_argument("--s", default="0", help="comma list of arc lengths on the centre line [m]")
 parser.add_argument("--size", default="1280x720")
 parser.add_argument("--chase", action="store_true")
+parser.add_argument("--chase-renders", type=int, default=8, help="RTX renders before the chase frame is read")
+parser.add_argument("--duct-look", default="yellow", choices=["yellow", "grey"], help="duct colours (spawn.LOOKS)")
 parser.add_argument("--settle-steps", type=int, default=120)
 add_launcher_args(parser)
 args = parser.parse_args()
@@ -58,16 +60,14 @@ def main() -> None:
         floor = sim_utils.get_current_stage().GetPrimAtPath(HALL_PRIM + "/collision/floor_col")
         if floor.IsValid():
             floor.SetActive(False)
-        spawn_duct_track(lay)
+        spawn_duct_track(lay, look=args.duct_look)
         chase = None
-        if args.chase:
-            from pxr import UsdGeom
+        if args.chase:    # before sim.reset(): made later, the camera renders nothing (chase_cam.py)
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            from chase_cam import ChaseCam
 
-            chase = UsdGeom.Camera.Define(sim_utils.get_current_stage(), "/World/ChaseCam")
-            chase.CreateFocalLengthAttr(18.0)
-            chase.CreateHorizontalApertureAttr(20.955)
-            chase.CreateVerticalApertureAttr(20.955 * H / W)
-            chase.CreateClippingRangeAttr((0.05, 200.0))
+            chase = ChaseCam(rs, W, H, focal_length=18.0, renders_per_frame=args.chase_renders,
+                             hide_car_between=True)
         sim.reset()
         rs.start()
         for sv in (float(v) for v in args.s.split(",")):
@@ -82,26 +82,10 @@ def main() -> None:
             Image.fromarray(np.asarray(img)).save(os.path.join(args.out, f"still_s{sv:g}_front.png"))
             print(f"[still] s={sv:g} pose=({x:.2f},{y:.2f},{hdeg:.1f}deg) front saved", flush=True)
             if chase is not None:
-                import omni.replicator.core as rep
-
-                from pxr import Gf, UsdGeom
-
-                eye = Gf.Vec3d(x - 1.6 * math.cos(yaw), y - 1.6 * math.sin(yaw), 0.55)
-                tgt = Gf.Vec3d(x + 2.0 * math.cos(yaw), y + 2.0 * math.sin(yaw), 0.15)
-                m = Gf.Matrix4d().SetLookAt(eye, tgt, Gf.Vec3d(0, 0, 1)).GetInverse()
-                xf = UsdGeom.Xformable(chase)
-                xf.ClearXformOpOrder()
-                xf.AddTransformOp().Set(m)
-                rp = rep.create.render_product("/World/ChaseCam", (W, H))
-                ann = rep.AnnotatorRegistry.get_annotator("rgb")
-                ann.attach([rp])
-                for _ in range(30):
-                    rs.step()
-                    sim.render()
-                data = np.asarray(ann.get_data())[..., :3]
-                Image.fromarray(data.astype(np.uint8)).save(os.path.join(args.out, f"still_s{sv:g}_chase.png"))
-                ann.detach([rp])
-                rp.destroy()
+                eye = (x - 1.6 * math.cos(yaw), y - 1.6 * math.sin(yaw), 0.55)
+                tgt = (x + 2.0 * math.cos(yaw), y + 2.0 * math.sin(yaw), 0.15)
+                img = chase.render(sim, eye, tgt)
+                Image.fromarray(img).save(os.path.join(args.out, f"still_s{sv:g}_chase.png"))
                 print(f"[still] s={sv:g} chase saved", flush=True)
         sys.stdout.flush()
         os._exit(0)

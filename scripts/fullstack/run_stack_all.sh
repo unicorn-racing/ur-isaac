@@ -7,7 +7,8 @@
 # Needs: Docker image $STACK_IMAGE (default unicorn-rust:jazzy), a built racestack (target/release/unicorn-globalplan, ros/.install,
 # target/slam-ros/prefix; TUTORIAL 2-2), one free GPU slot. About 8 min.
 # Environment: SPEED_SCALE (default 0.4), LAPS (mapping laps, default 2), TRACK (default hall_oval_v1), plus the
-# variables of run_fullstack.sh (DOMAIN, SEED, SIM_CPUS, STACK_CPUS, ...).
+# variables of run_fullstack.sh (DOMAIN, SEED, SIM_CPUS, STACK_CPUS, SLAM_BUILD, MAP_IMU, ...). LOCALIZE_ON=raw: race on the raw
+# SLAM map even when a .pbstream was written.
 set -euo pipefail
 OUT=$(realpath -m "${1:?out dir}")
 RACE_S=${2:-130}
@@ -36,12 +37,15 @@ echo "[stack] 2/5 map clean-up + raceline"
 echo "[stack] 3/5 overlay (speed x ${SPEED_SCALE:-0.4}, the car's controller and state machine values)"
 "$PY" "$FS/make_fullstack_overlay.py" "$OUT/overlay" --map-dir "$OUT/c_map/$MAP" --speed-scale "${SPEED_SCALE:-0.4}" \
     --controller-from "$HERE/config/stack/controller.yaml" --sm-from "$HERE/config/stack/state_machine_params.yaml"
-M=$OUT/overlay/share/stack_master/maps/$MAP     # slam_node localizes on the raw SLAM map (no .pbstream is written)
+M=$OUT/overlay/share/stack_master/maps/$MAP
 cp "$OUT/a_map/slam/$MAP.pgm" "$M/${MAP}_raw.pgm"
 sed "s/image: $MAP.pgm/image: ${MAP}_raw.pgm/" "$OUT/a_map/slam/$MAP.yaml" > "$M/${MAP}_raw.yaml"
-echo "[stack] 4/5 race ($RACE_S s on the stack's own localization)"
-SEED=${SEED:-1} OVERLAY=$OUT/overlay SLAM_MAP=/overlay/share/stack_master/maps/$MAP/${MAP}_raw.yaml \
-    "$FS/run_fullstack.sh" race "$OUT/d_race" "$RACE_S"
+# slam_node localizes on the mapping run's .pbstream (its pose graph, written by builds from 2026-11-16 on), else on the raw
+# SLAM map (the 2026-11-16 04:39 build writes no .pbstream). LOCALIZE_ON=raw forces the raw map.
+if [ -f "$M/$MAP.pbstream" ] && [ "${LOCALIZE_ON:-pbstream}" != raw ]; then SLAM_MAP=/overlay/share/stack_master/maps/$MAP/$MAP.pbstream
+else SLAM_MAP=/overlay/share/stack_master/maps/$MAP/${MAP}_raw.yaml; fi
+echo "[stack] 4/5 race ($RACE_S s on the stack's own localization, map $(basename "$SLAM_MAP"))"
+SEED=${SEED:-1} OVERLAY=$OUT/overlay SLAM_MAP=$SLAM_MAP "$FS/run_fullstack.sh" race "$OUT/d_race" "$RACE_S"
 echo "[stack] 5/5 analysis"
-"$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --layout "${TRACK:-hall_oval_v1}" || true
+"$PY" "$FS/analyze_fullstack.py" "$OUT" --runs d_race --layout "${TRACK:-hall_oval_v1}" --speed-scale "${SPEED_SCALE:-0.4}" || true
 echo "[stack] done: $OUT (laps.md, fig_topview.png, gif_lap.gif)"

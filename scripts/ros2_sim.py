@@ -112,8 +112,12 @@ g.add_argument("--steer-options", default="", help="--steer-actuator options k=v
 g.add_argument("--o3", "--tire-preset", dest="o3", default="", choices=["", "F"],
                help="named O3 variant: F = --tire-model pacejka --tire-options substeps=1,diff=offset,fz_source=model,mass_props=fitted "
                     "--steer-actuator fitted (docs/o3_slip.md; unicorn_sim/o3_presets.py). Default: none")
-g.add_argument("--chassis", default="dw", choices=["dw", "light"], help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera)")
+g.add_argument("--chassis", default="dw", choices=["dw", "light", "carbon"],
+               help="physx: dw = UNICORN_5 (default), light = UNICORN_light (no camera), carbon = UNICORN_carbon (the carbon-plate car)")
 g.add_argument("--wheel-actuator", default="dc_motor", choices=["dc_motor", "implicit"])
+g.add_argument("--wheel-speed", default="auto", choices=["auto", "motor", "joint"],
+               help="/vesc/odom speed: the O3 drivetrain's motor speed (auto with a tire model) or the rear wheel joints "
+                    "(joint: the behaviour before 2026-11-29, which jumped in steps with O3)")
 g.add_argument("--ground-friction", default="1.0,0.9", help="static,dynamic friction of the ground (physx dynamics)")
 g.add_argument("--dt", type=float, default=0.005, help="physics step [s]")
 g = parser.add_argument_group("sensors")
@@ -404,7 +408,7 @@ def main() -> None:
             RacingSimCfg(
                 map_yaml=ros2_options.track_map_yaml(args), wall_height=args.wall_height, wall_shape=args.walls, lidar_ground=args.lidar_ground,
                 start_pose=start, sensors=SENSORS,
-                dynamics=args.dynamics, suspension=args.suspension, wheel_actuator=args.wheel_actuator, ground_friction=friction,
+                dynamics=args.dynamics, suspension=args.suspension, wheel_actuator=args.wheel_actuator, wheel_speed_source=args.wheel_speed, ground_friction=friction,
                 mid360_points=args.mid360_points, **scan_opts,
                 camera_size=(cam_w, cam_h), camera_depth=args.camera_depth,
                 single_track_params=_single_track_params() if args.dynamics == "single_track" else {},
@@ -419,7 +423,11 @@ def main() -> None:
         )
         world_info = ros2_options.setup(rs, args)
         cmd_map = ros2_options.command_map(args)
-        sim.set_camera_view(eye=(start[0] - 3.0, start[1] - 3.0, 3.0), target=(start[0], start[1], 0.0))
+        if getattr(args, "view", ""):
+            v_ = [float(x) for x in args.view.split(",")]
+            sim.set_camera_view(eye=tuple(v_[:3]), target=tuple(v_[3:6]))
+        else:
+            sim.set_camera_view(eye=(start[0] - 3.0, start[1] - 3.0, 3.0), target=(start[0], start[1], 0.0))
         sim.reset()
         rs.start()
         steer_zero_on = args.steer_zero_std_deg > 0.0 or args.steer_zero_mean_deg != 0.0
@@ -429,7 +437,8 @@ def main() -> None:
 
         steer_zero_log = [[0.0, steer_zero_deg()]]       # [episode start (sim time) [s], offset [deg]]
 
-        transforms = ros2_options.static_transforms(car.static_transforms(), args)
+        cam_mount, cam_pitch = ros2_options.camera_mount(args)
+        transforms = ros2_options.static_transforms(car.static_transforms(camera_mount=cam_mount, camera_pitch_deg=cam_pitch), args)
         if args.no_laser_tf:
             transforms.pop("laser", None)
         bridge = RacingRosBridge(

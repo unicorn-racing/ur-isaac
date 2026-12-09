@@ -71,6 +71,20 @@ LIVOX_RATE_HZ = 10.0
 LIVOX_POINTS_PER_FRAME = 24_000
 LIVOX_RANGE = (0.1, 40.0)
 
+# RoboRacer-style detection box: a 12 x 12 cm, 20 cm tall box standing on the chassis top over the rear axle (the
+# chassis top there is z = 0.030 in the USD base_link frame, 0.066 above the axle centre)
+DETECTION_BOX_SIZE = (0.12, 0.12, 0.20)
+DETECTION_BOX_BOTTOM_Z = 0.066
+"""Bottom of the detection box in the ROS base frame [m] (chassis top over the rear axle)."""
+DETECTION_BOX_CENTER = (0.0, 0.0, DETECTION_BOX_BOTTOM_Z + 0.5 * DETECTION_BOX_SIZE[2])
+"""Centre of the detection box in the ROS base frame [m]: right over the rear axle."""
+
+BOX_CAMERA_MOUNT = (0.065, 0.0, 0.24)
+"""Camera on the front face of the detection box (ROS base frame [m]), picked 2026-11-29 from the RTX candidates of
+``scripts/camera_mount_search.py`` (z 0.12-0.24, pitch 0-30 deg): both front wheels whole at the bottom of the image, the
+horizon at 44 % of the height, the lens 2.6 cm under the box top."""
+BOX_CAMERA_PITCH_DEG = 10.0
+
 CAMERA_RATE_HZ = 25.0
 CAMERA_WIDTH = 640
 CAMERA_HEIGHT = 480
@@ -419,14 +433,21 @@ def make_camera(
     width: int = CAMERA_WIDTH,
     height: int = CAMERA_HEIGHT,
     data_types: Sequence[str] = ("rgb",),
+    mount: tuple[float, float, float] | None = None,
+    pitch_deg: float = 0.0,
 ):
-    """Front camera looking along +x, spawned under the USD-authored ``base_link/cam`` mount
-    (the placement the vision RL environment uses)."""
+    """Front camera looking along +x. Default: spawned under the USD-authored ``base_link/cam`` mount (the placement the
+    vision RL environment uses). ``mount`` (ROS base frame [m]) and ``pitch_deg`` (nose down) place it anywhere on the
+    chassis instead, e.g. on the front face of the detection box."""
     import isaaclab.sim as sim_utils
     from isaaclab.sensors import CameraCfg
 
+    if mount is not None:
+        pos, rot, path = _usd(mount), _quat_pitch(pitch_deg), f"{robot_prim_path}/base_link/front_cam_mounted"
+    else:
+        pos, rot, path = (0.0, 0.0, 0.0), (0.0, 0.0, 0.0, 1.0), f"{robot_prim_path}/base_link/cam/front_cam"
     return CameraCfg(
-        prim_path=f"{robot_prim_path}/base_link/cam/front_cam",
+        prim_path=path,
         update_period=1.0 / rate_hz,
         height=height,
         width=width,
@@ -437,7 +458,22 @@ def make_camera(
             clipping_range=CAMERA_CLIPPING_RANGE,
         ),
         # "world" convention: the camera looks along +x of the mount with +z up.
-        offset=CameraCfg.OffsetCfg(pos=(0.0, 0.0, 0.0), rot=(0.0, 0.0, 0.0, 1.0), convention="world"),
+        offset=CameraCfg.OffsetCfg(pos=pos, rot=rot, convention="world"),
+    )
+
+
+def make_detection_box(robot_prim_path: str, size: tuple[float, float, float] = DETECTION_BOX_SIZE,
+                       center: tuple[float, float, float] = DETECTION_BOX_CENTER, color=(0.95, 0.95, 0.95)):
+    """The detection box as a scene member: a visual cuboid under ``base_link`` (no collider, no mass: the chassis
+    physics stay as they are). Cameras see it; lidars see it when its path is in their mesh targets."""
+    import isaaclab.sim as sim_utils
+    from isaaclab.assets import AssetBaseCfg
+
+    return AssetBaseCfg(
+        prim_path=f"{robot_prim_path}/base_link/detection_box",
+        spawn=sim_utils.CuboidCfg(size=tuple(size), visual_material=sim_utils.PreviewSurfaceCfg(diffuse_color=tuple(color),
+                                                                                               roughness=0.7)),
+        init_state=AssetBaseCfg.InitialStateCfg(pos=_usd(center)),
     )
 
 
@@ -463,24 +499,35 @@ def make_imu(
     )
 
 
-def static_transforms(livox_pitch_deg: float = LIVOX_PITCH_DEG) -> dict:
+def static_transforms(livox_pitch_deg: float = LIVOX_PITCH_DEG, camera_mount: tuple[float, float, float] | None = None,
+                      camera_pitch_deg: float = 0.0) -> dict:
     """``child frame -> ((x, y, z), (qx, qy, qz, qw))`` relative to the ROS base frame."""
     identity = (0.0, 0.0, 0.0, 1.0)
-    # optical frame: z forward, x right, y down
-    optical = (-0.5, 0.5, -0.5, 0.5)
+    cam_pos = CAMERA_MOUNT if camera_mount is None else tuple(camera_mount)
+    cam_rot = identity if camera_mount is None else _quat_pitch(camera_pitch_deg)
+    # optical frame: z forward, x right, y down, i.e. cam_rot * (-0.5, 0.5, -0.5, 0.5)
     return {
         "laser": (LASER_MOUNT, identity),
         "livox_frame": (LIVOX_MOUNT, _quat_pitch(livox_pitch_deg)),
         "imu": (IMU_MOUNT, identity),
-        "camera": (CAMERA_MOUNT, identity),
-        "camera_optical": (CAMERA_MOUNT, optical),
+        "camera": (cam_pos, cam_rot),
+        "camera_optical": (cam_pos, _qmul(cam_rot, (-0.5, 0.5, -0.5, 0.5))),
     }
+
+
+def _qmul(a, b):
+    """Hamilton product of two (x, y, z, w) quaternions."""
+    ax, ay, az, aw = a
+    bx, by, bz, bw = b
+    return (aw * bx + ax * bw + ay * bz - az * by, aw * by - ax * bz + ay * bw + az * bx,
+            aw * bz + ax * by - ay * bx + az * bw, aw * bw - ax * bx - ay * by - az * bz)
 
 
 __all__ = [
     "USD_PATH", "WHEELBASE", "TRACK_WIDTH", "WHEEL_RADIUS", "MAX_STEER", "INIT_HEIGHT",
     "FRONT_AXLE_X", "REAR_AXLE_X", "AXLE_Z", "ROS_BASE_IN_USD_BASE",
     "LASER_MOUNT", "LIVOX_MOUNT", "LIVOX_PITCH_DEG", "IMU_MOUNT", "CAMERA_MOUNT",
+    "DETECTION_BOX_SIZE", "DETECTION_BOX_CENTER", "make_detection_box", "BOX_CAMERA_MOUNT", "BOX_CAMERA_PITCH_DEG",
     "LASER_RATE_HZ", "LASER_FOV_DEG", "LASER_RES_DEG", "LASER_RANGE",
     "LIVOX_RATE_HZ", "LIVOX_POINTS_PER_FRAME", "LIVOX_RANGE",
     "CAMERA_RATE_HZ", "CAMERA_WIDTH", "CAMERA_HEIGHT", "IMU_RATE_HZ",

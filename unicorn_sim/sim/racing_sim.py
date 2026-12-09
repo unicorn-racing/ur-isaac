@@ -84,6 +84,13 @@ class RacingSimCfg:
     stops and an anti-roll bar per axle, so that roll and pitch per m/s^2 are the real car's
     (``UNICORN_5.apply_suspension``; ``--suspension real`` in the scripts). ``single_track`` ignores it."""
     wheel_actuator: str = "dc_motor"
+    wheel_speed_source: str = "auto"
+    """What :meth:`RacingSim.wheel_speed` (``/vesc/odom``, wheel odometry) reads: ``"motor"`` the O3 drivetrain's motor
+    speed (``TireForces.vw``, what the car's VESC reports from the motor ERPM), ``"joint"`` the mean rear wheel joint
+    velocity, ``"auto"`` motor with a tire model, joint without. Fix of 2026-11-29: with O3 the wheel joints only follow the
+    drivetrain through a saturated velocity drive (0.4 N*m, gain 1000) and chatter about +-0.3 m/s from step to step, so the
+    joint reading jumped in steps of up to 1.2 m/s (sampled at 100 Hz: flat for 0.1-0.5 s, then +-0.6 m/s) and dragged the
+    stack's localization 0.6-0.9 m ahead under hard braking; ``"joint"`` keeps the old behaviour."""
     ground_friction: tuple[float, float] = (1.0, 0.9)
     """Static and dynamic friction of the ground material."""
     use_ackermann_split: bool = True
@@ -194,6 +201,13 @@ class RacingSimCfg:
     mid360_downsample: int = 1
     camera_size: tuple[int, int] = (640, 480)
     camera_depth: bool = False
+    camera_mount: tuple[float, float, float] | None = None
+    """Camera position in the ROS base frame [m]; None = the USD's ``base_link/cam`` mount (bumper height)."""
+    camera_pitch_deg: float = 0.0
+    """Nose-down pitch of a ``camera_mount`` camera [deg]."""
+    detection_box: bool = False
+    """RoboRacer-style detection box on the chassis over the rear axle (12 x 12 x 20 cm, ``car.DETECTION_BOX_*``; visual
+    only, no mass or collider)."""
     seed: int = 0
     """Seed of the random draws: scan noise, steering zero, scan dropout / floor returns, the floor jitter and the
     IMU noise (separate streams, so switching one on does not change the others)."""
@@ -212,12 +226,16 @@ class RacingSimCfg:
     ground_color: tuple[float, float, float] | None = (0.16, 0.17, 0.19)
     wall_color: tuple[float, float, float] = (1.0, 0.5, 0.0)
     light_intensity: float = 1200.0
+    viz_hz: float = 30.0
+    """How often an open visualizer (GUI window, livestream) is redrawn [Hz]. Lower it to keep real time with a window
+    open (2026-11-29: the I104 room + duct track at 30 Hz ran at RTF 0.70-0.74 on the RTX 4080 SUPER)."""
     single_track_params: dict = field(default_factory=dict)
     vehicle_cfg_overrides: dict = field(default_factory=dict)
     """Keyword arguments for ``UNICORN_5.make_cfg`` (solver iterations, steering gains)."""
     chassis: str = "dw"
     """Articulated chassis of the physx car (``tire_forces.CHASSIS``): ``"dw"`` the SRC_dw double-wishbone car ``UNICORN_5``
-    (the default), ``"light"`` the SRC_simple slider chassis ``UNICORN_light`` (fewer bodies, for throughput)."""
+    (the default), ``"light"`` the SRC_simple slider chassis ``UNICORN_light`` (fewer bodies, for throughput), ``"carbon"``
+    the carbon-plate car ``UNICORN_carbon`` (2026-11-25, built from photos of its parts)."""
     tire_model: str = ""
     """Tire forces of the physx car (``tire_forces.TIRE_MODELS``). ``""`` (the default): PhysX contact friction, as before.
     ``"pacejka"`` (O3, 2026-11-23): zero ground friction and the fitted tire model and VESC drivetrain applied per wheel as
@@ -508,6 +526,10 @@ class RacingSim:
             ),
             "robot": replace(car.make_cfg(cfg.wheel_actuator, **vehicle_overrides(cfg)), prim_path=robot_ns),
         }
+        if cfg.detection_box:
+            if not hasattr(car, "make_detection_box"):
+                raise ValueError(f"detection_box: {car.__name__} has no detection box")
+            members["detection_box"] = car.make_detection_box(robot_ns)
         if "scan" in cfg.sensors:
             hokuyo = {}
             if tuple(cfg.scan_tilt_deg) != (0.0, 0.0):
@@ -533,7 +555,8 @@ class RacingSim:
         if "camera" in cfg.sensors:
             types = ("rgb", "distance_to_image_plane") if cfg.camera_depth else ("rgb",)
             members["camera"] = replace(
-                car.make_camera(robot_ns, width=cfg.camera_size[0], height=cfg.camera_size[1], data_types=types),
+                car.make_camera(robot_ns, width=cfg.camera_size[0], height=cfg.camera_size[1], data_types=types,
+                                mount=cfg.camera_mount, pitch_deg=cfg.camera_pitch_deg),
                 update_period=0.0,
             )
         if "imu" in cfg.sensors:
@@ -564,9 +587,10 @@ class RacingSim:
         self._wheel_odom = torch.zeros(self.num_envs, 3, device=self.device)   # x, y, yaw
         self._root_buf = torch.zeros(self.num_envs, 7, device=self.device)
         self._has_viz = bool(sim.has_active_visualizers())
-        self._render_every = max(1, int(round(1.0 / (30.0 * self.dt))))
+        self._render_every = max(1, int(round(1.0 / (max(cfg.viz_hz, 0.1) * self.dt))))
         off = car.ROS_BASE_IN_USD_BASE
         self._ros_off = torch.tensor(off, device=self.device, dtype=torch.float32)
+        self._occluders: list = []   # add_occluder(): moving things the ray casters cannot see by themselves
         self._single_track = None
         self.tires = None                  # O3 tire adapter (start(), with tire_model)
         self._graph_step = None            # O3 CUDA-graph step (start(), tire_options["cuda_graph"])
@@ -950,6 +974,13 @@ class RacingSim:
         """Speed from the mean rear-wheel rotation [m/s] (what the motor encoder sees)."""
         if self._single_track is not None:
             return self._single_track.wheel_speed()
+        src = self.cfg.wheel_speed_source
+        if src not in ("auto", "motor", "joint"):
+            raise ValueError(f"wheel_speed_source {src!r}: auto, motor or joint")
+        if src != "joint" and self.tires is not None:
+            return self.tires.tf.vw.clone()
+        if src == "motor":
+            raise ValueError("wheel_speed_source='motor' needs a tire model (tire_model, --o3)")
         jv = _torch(self.robot.data.joint_vel)
         return jv[:, self._rear_ids].mean(dim=-1) * self.car.WHEEL_RADIUS
 
@@ -976,6 +1007,32 @@ class RacingSim:
         return self._wheel_odom[:, 0], self._wheel_odom[:, 1], self._wheel_odom[:, 2], v, wz
 
     # ------------------------------------------------------------------ sensors
+    def add_occluder(self, fn) -> None:
+        """Something moving that the lidars should see but the ray casters do not (they read static meshes once;
+        tracking needs a physics body), e.g. a walking person (``unicorn_sim.worlds.people``).
+
+        ``fn(origins, directions) -> t``: world ray origins and unit directions (N, 3) -> distance along each ray to
+        the first hit, inf for none. :meth:`scan` (not with ``scan_sweep``) and :meth:`points` keep the nearer of
+        the mesh hit and the occluder hit. No occluder (the default): the hits are unchanged."""
+        self._occluders.append(fn)
+
+    def _occlude(self, name: str, hits: torch.Tensor) -> torch.Tensor:
+        """World hits (n, rays, 3) of ray caster ``name`` with the occluders' nearer hits put in."""
+        if not self._occluders:
+            return hits
+        import warp as wp
+
+        sensor = self.scene[name]
+        o = wp.to_torch(sensor._ray_starts_w).reshape(hits.shape)
+        d = wp.to_torch(sensor._ray_directions_w).reshape(hits.shape)
+        t = torch.full(hits.shape[:-1], float("inf"), device=hits.device)
+        for fn in self._occluders:
+            t = torch.minimum(t, fn(o.reshape(-1, 3), d.reshape(-1, 3)).reshape(t.shape))
+        dh = torch.linalg.norm(hits - o, dim=-1)
+        dh = torch.where(torch.isfinite(dh), dh, torch.full_like(dh, float("inf")))
+        nearer = (t < dh).unsqueeze(-1)
+        return torch.where(nearer, o + t.unsqueeze(-1) * d, hits)
+
     def _lidar_local(self, name: str) -> torch.Tensor:
         """Hit points of a ray caster in its own sensor frame, shape (num_envs, rays, 3); misses are
         inf or nan.
@@ -991,7 +1048,7 @@ class RacingSim:
         from isaaclab.utils.math import quat_apply_inverse
 
         data = self.scene[name].data
-        hits = _torch(data.ray_hits_w)
+        hits = self._occlude(name, _torch(data.ray_hits_w))
         pos = _torch(data.pos_w)
         quat = _torch(data.quat_w)
         rel = hits - pos.unsqueeze(1)
@@ -1014,7 +1071,7 @@ class RacingSim:
             rng = torch.linalg.norm(hits - pos, dim=-1)
         else:
             data = self.scene["scan"].data
-            hits = _torch(data.ray_hits_w)
+            hits = self._occlude("scan", _torch(data.ray_hits_w))
             pos = _torch(data.pos_w)
             if self.cfg.scan_from_laser:
                 from isaaclab.utils.math import quat_apply
